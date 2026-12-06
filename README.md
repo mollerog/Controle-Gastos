@@ -1,6 +1,6 @@
 # 💰 Controle de Gastos
 
-Aplicativo mobile de controle financeiro pessoal — desenvolvido como um único arquivo HTML, convertível para APK via Capacitor.
+Aplicativo mobile de controle financeiro pessoal — HTML, CSS e JavaScript puros, sem build, convertível para APK via Capacitor.
 
 ## ✨ Funcionalidades
 
@@ -19,14 +19,14 @@ Aplicativo mobile de controle financeiro pessoal — desenvolvido como um único
 
 ## 🛠️ Tecnologias
 
-- HTML + CSS + JavaScript (vanilla) — arquivo único
-- [Chart.js](https://www.chartjs.org/) 4.4.1 embutido no HTML (funciona offline)
+- HTML + CSS + JavaScript (vanilla), sem etapa de build
+- [Chart.js](https://www.chartjs.org/) 4.4.1 incluído em `www/vendor/` (funciona offline)
 - [Capacitor](https://capacitorjs.com/) para conversão em APK Android
 - `localStorage` para persistência dos dados
 
 ## 📱 Como usar no navegador
 
-Abra o arquivo `controle-gastos.html` diretamente no navegador.
+Abra o arquivo `www/index.html` diretamente no navegador.
 
 ## 📦 Como gerar o APK
 
@@ -45,9 +45,8 @@ npm install @capacitor/core @capacitor/cli @capacitor/android
 npm install @capacitor/preferences @capacitor/filesystem @capacitor/share \
             @capacitor/status-bar @capgo/capacitor-native-biometric
 
-# 4. Copiar o app como index.html
-mkdir www
-cp ../controle-gastos/controle-gastos.html www/index.html
+# 4. Copiar a pasta do app
+cp -r ../controle-gastos/www ./www
 
 # 5. Inicializar e adicionar o Android
 npx cap init "Controle de Gastos" com.mollero.controlegastos --web-dir www
@@ -60,7 +59,7 @@ npx cap open android
 
 No Android Studio: **Build → Generate Signed Bundle / APK**.
 
-Sempre que alterar o `controle-gastos.html`, copie de novo para `www/index.html` e rode `npx cap sync`.
+Sempre que alterar o app, copie de novo a pasta `www/` e rode `npx cap sync`.
 
 ### Plugins e para que servem
 
@@ -79,10 +78,27 @@ Sempre que alterar o `controle-gastos.html`, copie de novo para `www/index.html`
 
 ```
 controle-gastos/
-├── controle-gastos.html   # App completo (único arquivo, sem dependências externas)
-├── README.md
-└── .gitignore
+├── www/                     # O app (é esta pasta que vai para o Capacitor)
+│   ├── index.html           # Telas e modais
+│   ├── css/estilos.css      # Estilos (tema escuro e claro)
+│   ├── vendor/              # Bibliotecas externas (Chart.js)
+│   └── js/                  # Lógica, carregada nesta ordem:
+│       ├── estado.js          # Constantes e estado global
+│       ├── armazenamento.js   # Leitura/gravação dos dados, escape de HTML
+│       ├── configuracoes.js   # Tema, configurações, exportação e backup
+│       ├── formulario.js      # Abas, categorias, formulário, duplicação
+│       ├── transacoes.js      # Transações do mês, adicionar e excluir
+│       ├── listas.js          # Listas, recorrentes, banners e edição
+│       ├── painel.js          # Painel inicial, gráficos, projeção, A Pagar/Receber
+│       ├── pin.js             # PIN e biometria
+│       └── inicio.js          # Inicialização (sempre por último)
+├── PENDENCIAS.md
+└── README.md
 ```
+
+Os arquivos JS são scripts comuns (não módulos) e compartilham o escopo global, por isso a
+**ordem dos `<script>` no `index.html` importa**. Módulos ES não foram usados porque não
+funcionam ao abrir o `index.html` direto do disco (`file://`).
 
 ## 🔒 Dados
 

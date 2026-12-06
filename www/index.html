@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Finança – Controle de Gastos</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,900;1,300&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<!-- Chart.js 4.4.1 local para funcionar offline (MIT, licença no cabeçalho do arquivo) -->
+<script src="vendor/chart.umd.min.js"></script>
+<!-- Capacitor core — carregado automaticamente no APK; ignorado no browser -->
+<script>
+  // Stub para evitar erro no browser quando Capacitor não está disponível
+  window.Capacitor = window.Capacitor || null;
+</script>
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<header>
+  <h1>finança</h1>
+  <span>controle de gastos</span>
+  <div style="display:flex;align-items:center;gap:0.5rem;flex-shrink:0;align-self:center">
+    <div id="pendingAlertBtn" style="display:none;align-items:center;gap:0.3rem;background:rgba(224,64,251,0.12);border:1px solid rgba(224,64,251,0.35);border-radius:20px;padding:0.25rem 0.6rem;cursor:pointer" onclick="switchTab('recorrentes', document.querySelector('.tabs button:nth-child(3)'))">
+      <span style="font-size:0.85rem">⚠️</span>
+      <span id="pendingAlertCount" style="font-family:'DM Mono',monospace;font-size:0.65rem;font-weight:700;color:#e040fb;letter-spacing:0.5px">0</span>
+    </div>
+    <button onclick="openSettings()" title="Configurações" style="
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      width: 36px; height: 36px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+      line-height: 1;
+      padding: 0;
+    ">⚙️</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="active" onclick="switchTab('inicio', this)">Início</button>
+  <button onclick="switchTab('lancamentos', this)">Lançamentos</button>
+  <button onclick="switchTab('recorrentes', this)">Recorrentes</button>
+  <button onclick="switchTab('contas', this)">A Pagar</button>
+  <button onclick="switchTab('futuras', this)">A Receber</button>
+</div>
+
+<!-- LANÇAMENTOS -->
+<!-- INÍCIO -->
+<div class="tab-panel active" id="tab-inicio">
+<div class="container">
+
+  <div class="month-nav">
+    <button onclick="changeMonth(-1)">&#8592;</button>
+    <span id="currentMonthLabel"></span>
+    <button onclick="changeMonth(1)">&#8594;</button>
+  </div>
+
+  <div id="recurringBanners"></div>
+
+  <div class="card accumulated" id="accumulatedCard" style="margin-bottom:1rem; cursor:pointer; padding: 0.75rem 1.25rem;" onclick="toggleAccumulatedDetail()">
+    <div style="position:relative; display:flex; align-items:center; justify-content:center; min-height:1.4rem;">
+      <label style="cursor:pointer; font-size:0.85rem; letter-spacing:1px; text-transform:uppercase; color:var(--muted); line-height:1; margin:0;">Saldo acumulado</label>
+      <div id="accumulatedChevron" style="position:absolute; right:0; line-height:1; font-size:0.9rem; color:var(--muted); transition:transform 0.3s;">▼</div>
+    </div>
+    <div id="accumulatedDetail" style="overflow:hidden; max-height:0; transition:max-height 0.35s ease, opacity 0.3s ease; opacity:0;">
+      <div style="padding-top:0.75rem;">
+        <div class="amount" id="accumulatedAmt" style="font-size:2rem; margin-bottom:0.75rem;">R$ 0,00</div>
+        <div style="border-top:1px solid var(--border); padding-top:0.75rem;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.4rem; font-size:0.72rem; color:var(--muted); font-family:'DM Mono',monospace; letter-spacing:0.5px">
+            <span>Total receitas</span>
+            <span id="accTotalIncome" style="color:var(--income)">R$ 0,00</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.4rem; font-size:0.72rem; color:var(--muted); font-family:'DM Mono',monospace; letter-spacing:0.5px">
+            <span>Total despesas</span>
+            <span id="accTotalExpense" style="color:var(--expense)">R$ 0,00</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:var(--muted); font-family:'DM Mono',monospace; letter-spacing:0.5px">
+            <span>Período</span>
+            <span id="accPeriod" style="color:var(--text)"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="summary">
+    <div class="card balance">
+      <label>Saldo do mês</label>
+      <div class="amount" id="balanceAmt">R$ 0,00</div>
+      <div class="month-label" id="balanceMonth"></div>
+    </div>
+    <div class="card incomes">
+      <label>Receitas</label>
+      <div class="amount" id="incomesAmt">R$ 0,00</div>
+    </div>
+    <div class="card expenses">
+      <label>Despesas</label>
+      <div class="amount" id="expensesAmt">R$ 0,00</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="sidebar" style="grid-column:1/-1;display:flex;flex-direction:column">
+      <!-- Pizza de receitas -->
+      <div class="chart-card">
+        <h2>Distribuição de receitas</h2>
+        <div class="chart-container"><canvas id="incomeDonutChart" width="260" height="260"></canvas></div>
+        <div id="incomeDonutEmpty" style="display:none;text-align:center;padding:1.5rem 1rem;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.7rem;letter-spacing:1px;">
+          <div style="font-size:1.75rem;margin-bottom:0.5rem">🍩</div>
+          Sem receitas neste mês
+        </div>
+        <div class="chart-legend" id="incomeDonutLegend"></div>
+      </div>
+
+      <div class="chart-card">
+        <h2>Distribuição de gastos</h2>
+        <div class="chart-container"><canvas id="donutChart" width="260" height="260"></canvas></div>
+        <div id="donutEmpty" style="display:none;text-align:center;padding:1.5rem 1rem;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.7rem;letter-spacing:1px;">
+          <div style="font-size:1.75rem;margin-bottom:0.5rem">🍩</div>
+          Sem despesas neste mês
+        </div>
+        <div class="chart-legend" id="donutLegend"></div>
+      </div>
+
+      <!-- Ranking de gastos -->
+      <div class="chart-card">
+        <h2>Maiores gastos</h2>
+        <div id="rankingList" style="display:flex;flex-direction:column;gap:0.5rem"></div>
+        <div id="rankingEmpty" style="display:none;text-align:center;padding:1.5rem 1rem;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.7rem;letter-spacing:1px;">
+          <div style="font-size:1.75rem;margin-bottom:0.5rem">🏆</div>
+          Sem despesas neste mês
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="toggleCatBreakdown()">
+          <h2 style="margin-bottom:0">Gastos por categoria</h2>
+          <span id="catBreakdownChevron" style="font-size:0.75rem;color:var(--muted);transition:transform 0.2s">▼</span>
+        </div>
+        <div id="categoryBreakdownWrap" style="display:none;margin-top:1rem">
+          <div class="category-list" id="categoryBreakdown"></div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h2>Últimos 6 meses</h2>
+        <div class="chart-container line-chart"><canvas id="barChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem">
+          <h2 style="margin-bottom:0">Evolução do saldo</h2>
+          <span id="saldoTrendBadge" style="font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:1px;padding:0.2rem 0.5rem;border-radius:20px"></span>
+        </div>
+        <div class="chart-container line-chart"><canvas id="saldoLineChart"></canvas></div>
+      </div>
+
+      <div class="chart-card" id="comparativoCard">
+        <div style="margin-bottom:1.25rem">
+          <h2 style="margin-bottom:0.25rem">Comparação de mês</h2>
+          <div style="display:flex;justify-content:flex-end">
+            <span id="comparativoBadge" style="font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:1px;padding:0.2rem 0.5rem;border-radius:20px;white-space:nowrap"></span>
+          </div>
+        </div>
+        <div id="comparativoList" style="display:flex;flex-direction:column;gap:0.6rem"></div>
+      </div>
+
+      <div class="chart-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+          <h2 style="margin-bottom:0">Projeção do mês</h2>
+          <span id="projecaoBadge" style="font-family:'DM Mono',monospace;font-size:0.6rem;letter-spacing:1px;padding:0.2rem 0.5rem;border-radius:20px"></span>
+        </div>
+        <div id="projecaoList" style="display:flex;flex-direction:column;gap:0.5rem"></div>
+        <div style="margin-top:1rem;padding-top:0.75rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+          <span style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase">Saldo projetado</span>
+          <span id="projecaoSaldo" style="font-family:'Fraunces',serif;font-size:1.1rem;font-weight:600"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- LANÇAMENTOS -->
+<div class="tab-panel" id="tab-lancamentos">
+<div class="container">
+
+  <div class="main-grid">
+    <div>
+      <div class="form-card">
+        <h2>Nova transação</h2>
+        <div class="type-toggle">
+          <button id="btnIncome" class="active-income" onclick="setType('income')">+ Receita</button>
+          <button id="btnExpense" onclick="setType('expense')">− Despesa</button>
+        </div>
+
+        <div id="recurrenceSection">
+        <div class="rec-label-row">Recorrência</div>
+        <div class="recurrence-selector">
+          <div class="rec-option">
+            <input type="radio" name="recurrence" id="rec-once" value="once" checked onchange="onRecurrenceChange()">
+            <label for="rec-once"><span class="rec-icon">1️⃣</span>Única</label>
+          </div>
+          <div class="rec-option">
+            <input type="radio" name="recurrence" id="rec-fixed" value="fixed" onchange="onRecurrenceChange()">
+            <label for="rec-fixed"><span class="rec-icon">🔁</span>Fixa</label>
+          </div>
+          <div class="rec-option">
+            <input type="radio" name="recurrence" id="rec-installment" value="installment" onchange="onRecurrenceChange()">
+            <label for="rec-installment"><span class="rec-icon">🗓️</span>Parcelado</label>
+          </div>
+        </div>
+
+        <div id="valueTypeWrapper" style="display:none">
+          <div class="rec-label-row">Valor</div>
+          <div class="value-type-toggle">
+            <button id="btnFixedVal" class="active-fixed-val" onclick="setValueType('fixed')">💰 Valor fixo</button>
+            <button id="btnVariableVal" onclick="setValueType('variable')">✏️ Valor variável</button>
+          </div>
+        </div>
+
+        <div id="installmentConfig">
+          <div class="form-row" style="margin-top:0.75rem">
+            <div class="form-group">
+              <label>Parcelas Totais <span class="req">*</span></label>
+              <input type="number" id="installmentTotal" placeholder="Ex: 12" min="2" max="120">
+            </div>
+            <div class="form-group">
+              <label>Parcela Inicial <span class="req">*</span></label>
+              <input type="number" id="installmentStart" placeholder="Ex: 1" min="1" max="120" value="1">
+            </div>
+          </div>
+        </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label>Descrição <span class="req">*</span></label>
+            <input type="text" id="desc" placeholder="Ex: Conta de luz">
+          </div>
+        </div>
+        <div class="form-row" id="rowOnce">
+          <div class="form-group" id="amountField">
+            <label>Valor (R$) <span class="req">*</span></label>
+            <input type="number" id="amount" placeholder="0,00" min="0" step="0.01">
+          </div>
+          <div class="form-group" id="dateField">
+            <label>Data <span class="req">*</span></label>
+            <input type="date" id="date">
+          </div>
+        </div>
+        <div class="form-row" id="rowFixedValue" style="display:none">
+          <div class="form-group">
+            <label>Valor (R$) <span class="req">*</span></label>
+            <input type="number" id="amountFixed" placeholder="0,00" min="0" step="0.01">
+          </div>
+          <div class="form-group" id="dayField">
+            <label id="dayFieldLabel">Dia <span class="req">*</span></label>
+            <input type="number" id="dayOfMonth" placeholder="Ex: 10" min="1" max="31">
+          </div>
+        </div>
+        <div class="form-row" id="rowVariableValue" style="display:none">
+          <div class="form-group">
+            <label>Dia <span class="req">*</span></label>
+            <input type="number" id="dayOfMonthVar" placeholder="Ex: 10" min="1" max="31">
+          </div>
+          <div class="form-group">
+            <label>Valor inicial</label>
+            <input type="number" id="amountVariable" placeholder="0,00" min="0" step="0.01">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label>Categoria <span class="req">*</span></label>
+            <div class="custom-select-wrapper">
+              <button type="button" class="custom-select-btn" id="categoryBtn" onclick="toggleCustomSelect(event)">
+                <span id="categoryBtnText">Selecionar...</span>
+              </button>
+              <div class="custom-select-dropdown" id="categoryDropdown"></div>
+            </div>
+            <select id="category" style="display:none"></select>
+          </div>
+        </div>
+        <div id="futuraToggleWrapper" style="display:none; margin-bottom:0.75rem;">
+          <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;font-size:0.7rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;">
+            <input type="checkbox" id="isFutura" style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;">
+            Entrada futura
+          </label>
+        </div>
+        <button class="btn-add" onclick="addTransaction()">Adicionar</button>
+      </div>
+
+      <div class="transactions-card">
+        <div class="transactions-header">
+          <h2>Transações</h2>
+          <div class="filter-tabs">
+            <button class="active" onclick="setFilter('all', this)">Todas</button>
+            <button onclick="setFilter('income', this)">Receitas</button>
+            <button onclick="setFilter('expense', this)">Despesas</button>
+            <button onclick="setFilter('fixed', this)">🔁 Fixas</button>
+            <button onclick="setFilter('installment', this)">🗓️ Parcelado</button>
+          </div>
+        </div>
+        <div class="search-sort-row">
+          <input class="search-input" type="text" placeholder="🔍 Buscar transação..." oninput="setSearch(this.value)">
+          <select class="sort-select" onchange="setSort(this.value)">
+            <option value="date-desc">↓ Data</option>
+            <option value="date-asc">↑ Data</option>
+            <option value="amount-desc">↓ Valor</option>
+            <option value="amount-asc">↑ Valor</option>
+            <option value="name-asc">A–Z</option>
+          </select>
+        </div>
+        <div id="transactionList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- RECORRENTES -->
+<div class="tab-panel" id="tab-recorrentes">
+<div class="container">
+
+  <div class="month-nav">
+    <button onclick="changeMonth(-1)">&#8592;</button>
+    <span id="recurrentesMonthLabel"></span>
+    <button onclick="changeMonth(1)">&#8594;</button>
+  </div>
+
+  <div class="main-grid">
+    <div>
+      <!-- Contas Fixas -->
+      <div class="recurring-group">
+        <div class="recurring-group-title" style="font-size:0.7rem;letter-spacing:2px;text-transform:uppercase;color:var(--text);padding:0.5rem 0 0.75rem;border-bottom:1px solid var(--border);margin-bottom:0.75rem;">
+          🔁 Contas Fixas
+        </div>
+        <div id="fixedList"></div>
+      </div>
+
+      <!-- Parcelamentos -->
+      <div class="recurring-group" style="margin-top:1.5rem">
+        <div class="recurring-group-title" style="font-size:0.7rem;letter-spacing:2px;text-transform:uppercase;color:var(--text);padding:0.5rem 0 0.75rem;border-bottom:1px solid var(--border);margin-bottom:0.75rem;">
+          🗓️ Parcelamentos ativos
+        </div>
+        <div id="installmentList"></div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="chart-card glow-expense">
+        <h2>Custo Fixo Mensal</h2>
+        <div id="fixedSummary" style="margin-top:0.5rem"></div>
+      </div>
+      <div class="chart-card glow-income">
+        <h2>Ganho Fixo Mensal</h2>
+        <div id="fixedIncomeSummary" style="margin-top:0.5rem"></div>
+      </div>
+      <div class="chart-card">
+        <h2>Impacto — mês atual</h2>
+        <div id="currentMonthImpact" style="margin-top:0.5rem"></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- CONTAS -->
+<div class="tab-panel" id="tab-contas">
+<div class="container">
+
+  <div class="month-nav">
+    <button onclick="changeMonth(-1)">&#8592;</button>
+    <span id="contasMonthLabel"></span>
+    <button onclick="changeMonth(1)">&#8594;</button>
+  </div>
+
+  <!-- Resumo -->
+  <div class="summary">
+    <div class="card expenses" style="grid-column: 1 / -1;">
+      <label>Total de despesas</label>
+      <div class="amount" id="contasTotal" style="font-size:2rem; white-space:nowrap;">R$ 0,00</div>
+    </div>
+    <div class="card incomes">
+      <label>Pagas</label>
+      <div class="amount" id="contasPagas">R$ 0,00</div>
+    </div>
+    <div class="card" style="position:relative;overflow:hidden;">
+      <label>Em aberto</label>
+      <div class="amount" id="contasAberto" style="color:var(--muted)">R$ 0,00</div>
+    </div>
+  </div>
+
+  <!-- Barra de progresso -->
+  <div class="chart-card" style="margin-bottom:1rem;padding:1rem 1.25rem">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
+      <span style="font-size:0.65rem;color:var(--muted);letter-spacing:2px;text-transform:uppercase">Progresso do mês</span>
+      <span id="contasPercent" style="font-family:'Fraunces',serif;font-size:1rem;color:var(--accent)">0%</span>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="contasProgressBar" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Lista de despesas -->
+  <div class="contas-group-title" style="font-size:0.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:0.75rem;">Despesas do mês</div>
+  <div class="contas-list" id="contasList"></div>
+
+</div>
+</div>
+
+<!-- FUTURAS -->
+<div class="tab-panel" id="tab-futuras">
+<div class="container">
+
+  <div class="month-nav">
+    <button onclick="changeMonth(-1)">&#8592;</button>
+    <span id="futurasMonthLabel"></span>
+    <button onclick="changeMonth(1)">&#8594;</button>
+  </div>
+
+  <!-- Resumo -->
+  <div class="summary">
+    <div class="card incomes" style="grid-column: 1 / -1;">
+      <label>Total a receber</label>
+      <div class="amount" id="futurasTotal" style="font-size:2rem; white-space:nowrap; color:var(--income)">R$ 0,00</div>
+    </div>
+    <div class="card incomes">
+      <label>Confirmadas</label>
+      <div class="amount" id="futurasConfirmadas">R$ 0,00</div>
+    </div>
+    <div class="card" style="position:relative;overflow:hidden;">
+      <label>Pendentes</label>
+      <div class="amount" id="futurasPendentes" style="color:var(--muted)">R$ 0,00</div>
+    </div>
+  </div>
+
+  <!-- Barra de progresso -->
+  <div class="chart-card" style="margin-bottom:1rem;padding:1rem 1.25rem">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
+      <span style="font-size:0.65rem;color:var(--muted);letter-spacing:2px;text-transform:uppercase">Recebimentos confirmados</span>
+      <span id="futurasPercent" style="font-family:'Fraunces',serif;font-size:1rem;color:var(--accent)">0%</span>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="futurasProgressBar" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Lista de entradas futuras -->
+  <div class="contas-group-title" style="font-size:0.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:0.75rem;">Entradas futuras do mês</div>
+  <div class="contas-list" id="futurasList"></div>
+
+</div>
+</div>
+
+<!-- Edit Modal -->
+<div id="editModal" class="modal-overlay" style="display:none" onclick="closeEditModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeEditModal()">✕</button>
+    <h3>✏️ Editar transação</h3>
+
+    <div class="type-toggle">
+      <button id="editBtnIncome" onclick="setEditType('income')">+ Receita</button>
+      <button id="editBtnExpense" onclick="setEditType('expense')">− Despesa</button>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Descrição</label>
+        <input type="text" id="editDesc" placeholder="Descrição">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group" id="editAmountGroup">
+        <label>Valor (R$)</label>
+        <input type="number" id="editAmount" placeholder="0,00" min="0" step="0.01">
+      </div>
+      <div class="form-group" id="editVariableAmountGroup" style="display:none">
+        <label style="color:#e040fb">Valor deste mês</label>
+        <input type="number" id="editVariableAmount" placeholder="0,00" min="0" step="0.01"
+          style="background:rgba(224,64,251,0.08);border:1px solid rgba(224,64,251,0.35);border-radius:8px;padding:0.75rem 1rem;color:var(--text);font-family:'DM Mono',monospace;font-size:0.85rem;outline:none;box-sizing:border-box;width:100%;-webkit-appearance:none;-moz-appearance:textfield;appearance:none">
+      </div>
+      <div class="form-group" id="editDateGroup">
+        <label>Data</label>
+        <input type="date" id="editDate">
+      </div>
+      <div class="form-group" id="editDayGroup" style="display:none">
+        <label>Dia</label>
+        <input type="number" id="editDay" placeholder="Ex: 10" min="1" max="31">
+      </div>
+    </div>
+
+    <!-- Recorrência (só para fixas/recorrentes) -->
+    <div id="editRecurrenceGroup" style="display:none;margin-bottom:0.75rem">
+      <div style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:0.4rem">Recorrência</div>
+      <div style="display:flex;gap:0.5rem">
+        <button id="editRecOnce" onclick="setEditRecurrence('once')"
+          style="flex:1;padding:0.5rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">1️⃣ Única</button>
+        <button id="editRecFixed" onclick="setEditRecurrence('fixed')"
+          style="flex:1;padding:0.5rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">🔁 Fixa</button>
+        <button id="editRecInstallment" onclick="setEditRecurrence('installment')"
+          style="flex:1;padding:0.5rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">🗓️ Parc.</button>
+      </div>
+    </div>
+
+    <!-- Valor fixo/variável (só para fixas) -->
+    <div id="editValueTypeGroup" style="display:none;margin-bottom:0.75rem">
+      <div style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:0.4rem">Valor</div>
+      <div style="display:flex;gap:0.5rem">
+        <button id="editVtFixed" onclick="setEditValueType('fixed')"
+          style="flex:1;padding:0.5rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">💰 Fixo</button>
+        <button id="editVtVariable" onclick="setEditValueType('variable')"
+          style="flex:1;padding:0.5rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">✏️ Variável</button>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Categoria</label>
+        <select id="editCategory"></select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Nota (opcional)</label>
+        <textarea id="editNote" placeholder="Adicione uma observação..." rows="2"
+          style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:0.75rem 1rem;color:var(--text);font-family:'DM Mono',monospace;font-size:0.8rem;outline:none;resize:none;width:100%;box-sizing:border-box;transition:border-color 0.2s;"></textarea>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-save" onclick="saveEdit()">Salvar</button>
+      <button class="btn-cancel" onclick="closeEditModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="modal-overlay" style="display:none" onclick="closeSettings(event)">
+  <div class="modal settings-modal" style="max-width:380px;padding:0;overflow:hidden;border-radius:20px;border:1px solid var(--border)" onclick="event.stopPropagation()">
+
+    <!-- Header -->
+    <div style="padding:1.5rem 1.5rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0">
+      <div>
+        <div style="font-family:'Fraunces',serif;font-size:1.3rem;font-weight:600;color:var(--text)">Configurações</div>
+        <div style="font-size:0.6rem;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:2px;font-family:'DM Mono',monospace">finança</div>
+      </div>
+      <button onclick="closeSettings()" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;font-size:0.9rem;display:flex;align-items:center;justify-content:center">✕</button>
+    </div>
+
+    <div class="settings-scroll" style="padding:1.25rem 1.5rem;display:flex;flex-direction:column;gap:1.5rem">
+
+      <!-- Aparência -->
+      <div>
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem">
+          <div style="width:4px;height:14px;background:var(--accent);border-radius:2px"></div>
+          <span style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-family:'DM Mono',monospace">Aparência</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">
+          <button id="settingsBtnDark" onclick="setThemeFromSettings('dark')"
+            style="padding:0.85rem;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-family:'DM Mono',monospace;font-size:0.7rem;cursor:pointer;letter-spacing:1px;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:0.5rem">
+            <span style="font-size:1rem">🌙</span> Escuro
+          </button>
+          <button id="settingsBtnLight" onclick="setThemeFromSettings('light')"
+            style="padding:0.85rem;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-family:'DM Mono',monospace;font-size:0.7rem;cursor:pointer;letter-spacing:1px;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:0.5rem">
+            <span style="font-size:1rem">☀️</span> Claro
+          </button>
+        </div>
+      </div>
+
+      <!-- Backup e Restauração -->
+      <div>
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem">
+          <div style="width:4px;height:14px;background:#64b5f6;border-radius:2px"></div>
+          <span style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-family:'DM Mono',monospace">Backup e restauração</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.5rem">
+          <button onclick="exportBackup()"
+            style="padding:0.85rem;border-radius:12px;border:1px solid rgba(100,181,246,0.3);background:rgba(100,181,246,0.06);color:#64b5f6;font-family:'DM Mono',monospace;font-size:0.7rem;cursor:pointer;letter-spacing:1px;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:0.5rem">
+            <span style="font-size:1rem">💾</span> Exportar backup completo
+          </button>
+          <label style="padding:0.85rem;border-radius:12px;border:1px solid rgba(100,181,246,0.3);background:rgba(100,181,246,0.06);color:#64b5f6;font-family:'DM Mono',monospace;font-size:0.7rem;cursor:pointer;letter-spacing:1px;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:0.5rem">
+            <span style="font-size:1rem">📂</span> Importar backup
+            <input type="file" accept=".json" onchange="importBackup(event)" style="display:none">
+          </label>
+          <button id="undoRestoreBtn" onclick="undoLastRestore()"
+            style="display:none;padding:0.85rem;border-radius:12px;border:1px solid rgba(255,183,77,0.35);background:rgba(255,183,77,0.08);color:var(--seasonal);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:0.5px;align-items:center;justify-content:center;gap:0.5rem;text-align:center">
+            <span style="font-size:1rem">↩️</span> <span id="undoRestoreLabel">Desfazer</span>
+          </button>
+          <div id="backupStatus" style="display:none;font-family:'DM Mono',monospace;font-size:0.65rem;text-align:center;padding:0.4rem;border-radius:8px"></div>
+        </div>
+        <p style="font-family:'DM Mono',monospace;font-size:0.58rem;color:var(--muted);margin-top:0.5rem;line-height:1.5;letter-spacing:0.3px">O backup exporta todas as transações, recorrências, categorias e configurações. Use para transferir dados entre dispositivos.</p>
+      </div>
+
+      <!-- Exportar -->
+      <div>
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem">
+          <div style="width:4px;height:14px;background:var(--accent);border-radius:2px"></div>
+          <span style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-family:'DM Mono',monospace">Exportar dados</span>
+        </div>
+
+        <!-- Período chips -->
+        <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.75rem">
+          <button onclick="setExportPeriod('current',this)" class="export-period-btn"
+            style="padding:0.35rem 0.75rem;border-radius:20px;border:1px solid var(--accent);background:rgba(200,241,53,0.08);color:var(--accent);font-family:'DM Mono',monospace;font-size:0.6rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s">
+            Mês exibido
+          </button>
+          <button onclick="setExportPeriod('specific',this)" class="export-period-btn"
+            style="padding:0.35rem 0.75rem;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.6rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s">
+            Específico
+          </button>
+          <button onclick="setExportPeriod('3',this)" class="export-period-btn"
+            style="padding:0.35rem 0.75rem;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.6rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s">
+            3 meses
+          </button>
+          <button onclick="setExportPeriod('6',this)" class="export-period-btn"
+            style="padding:0.35rem 0.75rem;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.6rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s">
+            6 meses
+          </button>
+          <button onclick="setExportPeriod('12',this)" class="export-period-btn"
+            style="padding:0.35rem 0.75rem;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.6rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s">
+            12 meses
+          </button>
+        </div>
+
+        <!-- Mês específico -->
+        <div id="specificMonthRow" style="display:none;margin-bottom:0.75rem">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">
+            <!-- Mês -->
+            <div class="custom-select-wrapper">
+              <button type="button" class="custom-select-btn" id="exportMonthBtn" onclick="toggleExportSelect('month', event)">
+                <span id="exportMonthBtnText">Janeiro</span>
+              </button>
+              <div class="custom-select-dropdown" id="exportMonthDropdown"></div>
+            </div>
+            <!-- Ano -->
+            <div class="custom-select-wrapper">
+              <button type="button" class="custom-select-btn" id="exportYearBtn" onclick="toggleExportSelect('year', event)">
+                <span id="exportYearBtnText">2026</span>
+              </button>
+              <div class="custom-select-dropdown" id="exportYearDropdown"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botões exportar -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">
+          <button onclick="exportCSV()"
+            style="padding:0.85rem;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-family:'DM Mono',monospace;font-size:0.7rem;cursor:pointer;letter-spacing:1px;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:0.4rem">
+            <span style="font-size:1rem">📄</span> CSV
+          </button>
+          <button onclick="exportPDF()"
+            style="padding:0.85rem;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-family:'DM Mono',monospace;font-size:0.7rem;cursor:pointer;letter-spacing:1px;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:0.4rem">
+            <span style="font-size:1rem">🖨️</span> PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Segurança -->
+      <div>
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem">
+          <div style="width:4px;height:14px;background:#e040fb;border-radius:2px"></div>
+          <span style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-family:'DM Mono',monospace">Segurança</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.5rem">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:0.85rem;border-radius:12px;border:1px solid var(--border);background:var(--surface2)">
+            <div style="display:flex;align-items:center;gap:0.6rem">
+              <span style="font-size:1rem">🔒</span>
+              <div>
+                <div style="font-family:'DM Mono',monospace;font-size:0.7rem;letter-spacing:0.5px">Bloqueio por PIN</div>
+                <div id="pinStatusText" style="font-family:'DM Mono',monospace;font-size:0.58rem;color:var(--muted);margin-top:2px">Desativado</div>
+              </div>
+            </div>
+            <button id="pinToggleBtn" onclick="togglePinSetting()"
+              style="padding:0.35rem 0.75rem;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.6rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s">
+              Ativar
+            </button>
+          </div>
+          <button id="biometricBtn" onclick="toggleBiometric()"
+            style="padding:0.85rem;border-radius:12px;border:1px solid rgba(224,64,251,0.3);background:rgba(224,64,251,0.06);color:#e040fb;font-family:'DM Mono',monospace;font-size:0.7rem;cursor:pointer;letter-spacing:1px;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:0.5rem">
+            <span style="font-size:1rem">👆</span> <span id="biometricBtnText">Ativar biometria</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Zona de perigo -->
+      <div style="background:rgba(255,107,107,0.04);border:1px solid rgba(255,107,107,0.15);border-radius:14px;padding:1rem">
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem">
+          <div style="width:4px;height:14px;background:var(--expense);border-radius:2px"></div>
+          <span style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--expense);font-family:'DM Mono',monospace">Zona de perigo</span>
+        </div>
+        <button onclick="resetAllData()"
+          style="width:100%;padding:0.75rem;border-radius:10px;border:1px solid rgba(255,107,107,0.3);background:transparent;color:var(--expense);font-family:'DM Mono',monospace;font-size:0.7rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:0.5rem">
+          <span style="font-size:1rem">🗑️</span> Limpar todos os dados
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- PIN Lock Screen -->
+<div id="pinLockScreen" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--bg);flex-direction:column;align-items:center;justify-content:center;gap:1.5rem">
+  <div style="font-family:'Fraunces',serif;font-size:2rem;font-weight:900;color:var(--accent)">finança</div>
+  <div id="pinLockTitle" style="font-family:'DM Mono',monospace;font-size:0.7rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted)">Digite seu PIN</div>
+  <div id="pinDots" style="display:flex;gap:0.75rem">
+    <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,72px);gap:0.75rem;margin-top:0.5rem">
+    <button onclick="pinKeyPress('1')" class="pin-btn">1</button>
+    <button onclick="pinKeyPress('2')" class="pin-btn">2</button>
+    <button onclick="pinKeyPress('3')" class="pin-btn">3</button>
+    <button onclick="pinKeyPress('4')" class="pin-btn">4</button>
+    <button onclick="pinKeyPress('5')" class="pin-btn">5</button>
+    <button onclick="pinKeyPress('6')" class="pin-btn">6</button>
+    <button onclick="pinKeyPress('7')" class="pin-btn">7</button>
+    <button onclick="pinKeyPress('8')" class="pin-btn">8</button>
+    <button onclick="pinKeyPress('9')" class="pin-btn">9</button>
+    <button style="visibility:hidden" class="pin-btn"></button>
+    <button onclick="pinKeyPress('0')" class="pin-btn">0</button>
+    <button onclick="pinKeyPress('⌫')" class="pin-btn">⌫</button>
+  </div>
+  <button id="biometricLockBtn" onclick="tryBiometric()" style="display:none;margin-top:0.5rem;background:none;border:none;color:var(--accent);font-size:2rem;cursor:pointer">👆</button>
+  <div id="pinError" style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--expense);letter-spacing:1px;min-height:1rem"></div>
+</div>
+
+<!-- Confirm Delete Modal -->
+<div id="confirmModal" class="modal-overlay" style="display:none" onclick="closeConfirmModal(event)">
+  <div class="modal modal-centered" style="max-width:320px;text-align:center" onclick="event.stopPropagation()">
+    <div style="margin-bottom:1.25rem">
+      <div id="confirmModalIcon" style="font-size:2.5rem;margin-bottom:0.5rem">🗑️</div>
+      <h3 id="confirmModalTitle" style="font-family:'Fraunces',serif;font-size:1.1rem;margin-bottom:0.4rem">Excluir transação?</h3>
+      <p id="confirmModalDesc" style="font-size:0.75rem;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:0.5px"></p>
+      <p id="confirmModalSub" style="font-size:0.68rem;color:var(--muted);font-family:'DM Mono',monospace;margin-top:0.35rem;display:none"></p>
+    </div>
+    <!-- Botões para única -->
+    <div id="confirmBtnsOnce" style="display:flex;gap:0.75rem">
+      <button onclick="closeConfirmModal()" style="flex:1;padding:0.75rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">Cancelar</button>
+      <button onclick="confirmDelete()" style="flex:1;padding:0.75rem;background:var(--expense);border:none;border-radius:8px;color:#fff;font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;font-weight:700">Excluir</button>
+    </div>
+    <!-- Botões para fixa/parcelada -->
+    <div id="confirmBtnsRecurring" style="display:none;flex-direction:column;gap:0.5rem">
+      <button onclick="confirmSkipMonth()" style="padding:0.75rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">📅 Pular este mês</button>
+      <button onclick="confirmDelete()" style="padding:0.75rem;background:var(--expense);border:none;border-radius:8px;color:#fff;font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;font-weight:700">🗑️ Excluir definitivamente</button>
+      <button onclick="closeConfirmModal()" style="padding:0.6rem;background:none;border:none;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.7rem;cursor:pointer">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Installment Edit Scope Modal -->
+<div id="installmentScopeModal" class="modal-overlay" style="display:none" onclick="event.stopPropagation()">
+  <div class="modal modal-centered" style="max-width:320px;text-align:center" onclick="event.stopPropagation()">
+    <div style="font-size:2rem;margin-bottom:0.5rem">🗓️</div>
+    <h3 style="font-family:'Fraunces',serif;font-size:1.1rem;margin-bottom:0.4rem">Editar parcela</h3>
+    <p id="installmentScopeDesc" style="font-size:0.75rem;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:0.5px;margin-bottom:1.25rem"></p>
+    <div style="display:flex;flex-direction:column;gap:0.5rem">
+      <button onclick="confirmInstallmentScope('single')"
+        style="padding:0.85rem;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s">
+        📌 Só esta parcela
+      </button>
+      <button onclick="confirmInstallmentScope('forward')"
+        style="padding:0.85rem;border-radius:10px;border:1px solid var(--accent);background:rgba(200,241,53,0.08);color:var(--accent);font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.2s">
+        ⏩ Esta e as próximas
+      </button>
+      <button onclick="document.getElementById('installmentScopeModal').style.display='none'"
+        style="padding:0.6rem;background:none;border:none;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.7rem;cursor:pointer">
+        Cancelar
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Delete Recurrent Modal -->
+<div id="confirmRecModal" class="modal-overlay" style="display:none" onclick="closeConfirmRecModal(event)">
+  <div class="modal modal-centered" style="max-width:320px;text-align:center" onclick="event.stopPropagation()">
+    <div style="margin-bottom:1.25rem">
+      <div style="font-size:2.5rem;margin-bottom:0.5rem">🔁</div>
+      <h3 style="font-family:'Fraunces',serif;font-size:1.1rem;margin-bottom:0.4rem">Excluir recorrência?</h3>
+      <p id="confirmRecDesc" style="font-size:0.75rem;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:0.5px"></p>
+      <p style="font-size:0.7rem;color:var(--muted);font-family:'DM Mono',monospace;margin-top:0.5rem">Isso removerá a recorrência de todos os meses.</p>
+    </div>
+    <div style="display:flex;gap:0.75rem">
+      <button onclick="closeConfirmRecModal()" style="flex:1;padding:0.75rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">Cancelar</button>
+      <button onclick="confirmRecDelete()" style="flex:1;padding:0.75rem;background:var(--expense);border:none;border-radius:8px;color:#fff;font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;font-weight:700">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- Duplicate Preview Modal -->
+<div id="dupModal" class="modal-overlay" style="display:none" onclick="closeDupModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeDupModal()">✕</button>
+    <h3>⧉ Duplicar transação</h3>
+
+    <div class="type-toggle">
+      <button id="dupBtnIncome" onclick="setDupType('income')">+ Receita</button>
+      <button id="dupBtnExpense" onclick="setDupType('expense')">− Despesa</button>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Descrição</label>
+        <input type="text" id="dupDesc" placeholder="Descrição">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group" id="dupAmountGroup">
+        <label>Valor (R$)</label>
+        <input type="number" id="dupAmount" placeholder="0,00" min="0" step="0.01">
+      </div>
+      <div class="form-group" id="dupVariableAmountGroup" style="display:none">
+        <label style="color:#e040fb">Valor deste mês</label>
+        <input type="number" id="dupVariableAmount" placeholder="0,00" min="0" step="0.01"
+          style="background:rgba(224,64,251,0.08);border:1px solid rgba(224,64,251,0.35);border-radius:8px;padding:0.75rem 1rem;color:var(--text);font-family:'DM Mono',monospace;font-size:0.85rem;outline:none;box-sizing:border-box;width:100%;-webkit-appearance:none;-moz-appearance:textfield;appearance:none">
+      </div>
+      <div class="form-group" id="dupDateGroup">
+        <label>Data</label>
+        <input type="date" id="dupDate">
+      </div>
+      <div class="form-group" id="dupDayGroup" style="display:none">
+        <label>Dia</label>
+        <input type="number" id="dupDay" placeholder="Ex: 10" min="1" max="31">
+      </div>
+    </div>
+
+    <!-- Recorrência -->
+    <div style="margin-bottom:0.75rem">
+      <div style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:0.4rem">Recorrência</div>
+      <div style="display:flex;gap:0.5rem">
+        <button id="dupRecOnce" onclick="setDupRecurrence('once')"
+          style="flex:1;padding:0.5rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">1️⃣ Única</button>
+        <button id="dupRecFixed" onclick="setDupRecurrence('fixed')"
+          style="flex:1;padding:0.5rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">🔁 Fixa</button>
+        <button id="dupRecInstallment" onclick="setDupRecurrence('installment')"
+          style="flex:1;padding:0.5rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">🗓️ Parc.</button>
+      </div>
+    </div>
+
+    <!-- Fixo/Variável (só para fixa) -->
+    <div id="dupValueTypeGroup" style="display:none;margin-bottom:0.75rem">
+      <div style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:0.4rem">Valor</div>
+      <div style="display:flex;gap:0.5rem">
+        <button id="dupVtFixed" onclick="setDupValueType('fixed')"
+          style="flex:1;padding:0.5rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">💰 Fixo</button>
+        <button id="dupVtVariable" onclick="setDupValueType('variable')"
+          style="flex:1;padding:0.5rem;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">✏️ Variável</button>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Categoria</label>
+        <select id="dupCategory"></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Nota (opcional)</label>
+        <textarea id="dupNote" placeholder="Adicione uma observação..." rows="2"
+          style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:0.75rem 1rem;color:var(--text);font-family:'DM Mono',monospace;font-size:0.8rem;resize:none;outline:none;box-sizing:border-box"></textarea>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:0.75rem;margin-top:0.5rem">
+      <button onclick="closeDupModal()" style="flex:1;padding:0.75rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase">Cancelar</button>
+      <button onclick="confirmDuplicate()" style="flex:1;padding:0.75rem;background:var(--accent);border:none;border-radius:8px;color:#000;font-family:'DM Mono',monospace;font-size:0.72rem;cursor:pointer;letter-spacing:1px;text-transform:uppercase;font-weight:700">⧉ Duplicar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/estado.js"></script>
+<script src="js/armazenamento.js"></script>
+<script src="js/configuracoes.js"></script>
+<script src="js/formulario.js"></script>
+<script src="js/transacoes.js"></script>
+<script src="js/listas.js"></script>
+<script src="js/painel.js"></script>
+<script src="js/pin.js"></script>
+<script src="js/inicio.js"></script>
+</body>
+</html>
