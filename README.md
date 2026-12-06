@@ -42,6 +42,8 @@ com login e sincronização pelo Firebase.
 
 ## 💻 Desenvolvimento
 
+Requer [Node.js](https://nodejs.org/) 24 ou mais novo e Java 21+ (para o emulador do Firestore).
+
 ```bash
 npm install
 npx playwright install chromium   # só na primeira vez (para os testes)
