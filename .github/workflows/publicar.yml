@@ -54,6 +54,6 @@ jobs:
           fi
           printf '%s' "$CONTA_SERVICO" > "$RUNNER_TEMP/conta-servico.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/conta-servico.json"
-          PROJETO=$(node -e "const t=require('fs').readFileSync('www/js/firebase-config.js','utf8');console.log(t.match(/projectId:\s*['\"]([^'\"]+)/)[1])")
+          PROJETO=$(node scripts/verificar-config.js --id)
           npx firebase deploy --only hosting,firestore:rules --project "$PROJETO" --non-interactive
           rm -f "$RUNNER_TEMP/conta-servico.json"

@@ -35,16 +35,10 @@ com login e sincronização pelo Firebase.
 3. **Firestore Database** → Criar banco → modo **produção** → local **`southamerica-east1` (São Paulo)**.
    ⚠️ O local **não pode ser mudado depois**.
 4. Configurações do projeto → *Seus apps* → **Adicionar app da Web** (ícone `</>`).
-   Copie o objeto `firebaseConfig` para **`www/js/firebase-config.js`**, substituindo os valores `demo-…`.
+   Copie os valores do `firebaseConfig` para o bloco **`FIREBASE_PRODUCAO`** em `www/js/firebase-config.js`.
    Esses valores não são secretos — quem protege os dados são as regras em `firestore.rules`.
-5. No terminal do VS Code, na pasta do projeto:
-   ```bash
-   npm install
-   npx firebase login
-   npx firebase use --add      # escolha o projeto criado no passo 1
-   npm run deploy
-   ```
-   O endereço do app aparece no final (algo como `https://SEU-PROJETO.web.app`).
+5. Configure a publicação automática (seção "Publicar uma nova versão") ou, no terminal: `npm install`,
+   `npx firebase login` e `npm run deploy`.
 
 ## 💻 Desenvolvimento
 
@@ -54,8 +48,9 @@ npx playwright install chromium   # só na primeira vez (para os testes)
 npm run dev                       # abre em http://localhost:5000
 ```
 
-Com `projectId` começando por `demo-` em `firebase-config.js`, o app usa **emuladores locais**:
+Em `localhost` o app usa automaticamente os **emuladores locais** (projeto `demo-controle-gastos`):
 login e dados de teste ficam só no seu computador e somem ao parar o `npm run dev`.
+O Firebase real só é usado no endereço publicado.
 
 > ⚠️ Não dá mais para abrir o `index.html` direto (dois cliques): o login exige um servidor.
 > Use sempre `npm run dev`.

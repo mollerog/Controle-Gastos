@@ -320,3 +320,12 @@ test('service worker lista todos os arquivos do app (para abrir offline)', () =>
   assert.deepEqual(precisa.filter(f => !lista.includes(f)), [], 'arquivos faltando na lista ARQUIVOS do sw.js');
   assert.deepEqual(lista.filter(f => !todos.includes(f)), [], 'arquivos na lista do sw.js que não existem');
 });
+
+test('localhost usa emuladores; endereço publicado usa o projeto real', () => {
+  const vm = require('node:vm');
+  const codigo = fs.readFileSync(path.join(__dirname, '..', 'www', 'js', 'firebase-config.js'), 'utf8');
+  const projeto = host => { const w = {}; vm.runInNewContext(codigo, { window: w, location: { hostname: host } }); return w.FIREBASE_CONFIG.projectId; };
+  assert.match(projeto('localhost'), /^demo-/);
+  assert.match(projeto('127.0.0.1'), /^demo-/);
+  assert.doesNotMatch(projeto('controle-de-gastos-75339.web.app'), /^demo-/);
+});
