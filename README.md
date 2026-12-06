@@ -76,9 +76,16 @@ configuração ainda for a de teste (`demo-`).
 
 ## 📦 Publicar uma nova versão
 
-```bash
-npm run deploy
-```
+**Automático (GitHub Actions):** todo push roda os testes; no branch `main`, se passarem, o site e as
+regras são publicados no Firebase (`.github/workflows/publicar.yml`). Acompanhe em **Actions** no GitHub.
+
+Configuração única, pelo navegador:
+1. Firebase → ⚙️ Configurações do projeto → **Contas de serviço** → **Gerar nova chave privada** (baixa um `.json`).
+2. GitHub → repositório → **Settings → Secrets and variables → Actions → New repository secret**:
+   nome `FIREBASE_SERVICE_ACCOUNT`, valor = conteúdo inteiro do `.json`.
+3. Apague o `.json` do seu aparelho. **Nunca** coloque esse arquivo no repositório ou em mensagens.
+
+**Manual (terminal):** `npm run deploy`.
 
 Os usuários recebem a versão nova ao abrir o app com internet (o service worker busca sempre a versão
 mais recente e usa a guardada só quando está offline).

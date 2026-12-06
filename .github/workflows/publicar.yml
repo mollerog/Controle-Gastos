@@ -1,0 +1,59 @@
+# Roda os testes a cada push. No branch main, se os testes passarem, publica no Firebase
+# (site + regras de segurança do Firestore).
+#
+# Precisa do segredo FIREBASE_SERVICE_ACCOUNT (Settings → Secrets and variables → Actions)
+# com o conteúdo do .json da conta de serviço (Firebase → Configurações → Contas de serviço).
+name: Testar e publicar
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+concurrency:
+  group: publicar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4      # o emulador do Firestore precisa de Java
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
+  publicar:
+    needs: testar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save firebase-tools@15
+      - name: Conferir configuração do Firebase (não pode ser a de teste "demo-")
+        run: node scripts/verificar-config.js
+      - name: Publicar site e regras
+        env:
+          CONTA_SERVICO: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$CONTA_SERVICO" ]; then
+            echo "::error::Falta o segredo FIREBASE_SERVICE_ACCOUNT no GitHub (veja o README)."
+            exit 1
+          fi
+          printf '%s' "$CONTA_SERVICO" > "$RUNNER_TEMP/conta-servico.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/conta-servico.json"
+          PROJETO=$(node -e "const t=require('fs').readFileSync('www/js/firebase-config.js','utf8');console.log(t.match(/projectId:\s*['\"]([^'\"]+)/)[1])")
+          npx firebase deploy --only hosting,firestore:rules --project "$PROJETO" --non-interactive
+          rm -f "$RUNNER_TEMP/conta-servico.json"
