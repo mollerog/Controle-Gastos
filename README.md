@@ -90,4 +90,4 @@ Todos os dados ficam salvos localmente no dispositivo via `localStorage`. Nenhum
 
 ---
 
-Desenvolvido por [Gabriel Mollero](https://github.com/gabrielmollero) · Mollero PowerTech
+Desenvolvido por [Gabriel Mollero](https://github.com/mollerog) · Mollero PowerTech
