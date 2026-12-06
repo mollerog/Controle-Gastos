@@ -1,0 +1,18 @@
+# Sistema operacional
+.DS_Store
+Thumbs.db
+*.log
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Capacitor / Android
+android/
+ios/
+node_modules/
+package-lock.json
+*.apk
+*.aab
