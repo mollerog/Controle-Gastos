@@ -1,6 +1,7 @@
 // Transações do mês, adicionar e excluir
-// Returns all transactions for current month including virtual recurrents
-function getMonthTransactions() {
+// Transações do mês atual, incluindo recorrentes fixas ainda não lançadas (virtuais).
+// incluirFuturasNaoConfirmadas: true para as telas A Pagar / A Receber.
+function _buildMonthTransactions(incluirFuturasNaoConfirmadas) {
   const m = currentDate.getMonth();
   const y = currentDate.getFullYear();
   const all = [...transactions];
@@ -29,46 +30,19 @@ function getMonthTransactions() {
   });
 
   return all.filter(t => {
-    if (t.year !== undefined) return t.year === y && t.month === m && t.type !== 'skip' && !(t.futura && !futurasConf[String(t.id)] && !t.inactive);
+    if (t.year !== undefined) return t.year === y && t.month === m && t.type !== 'skip' && (incluirFuturasNaoConfirmadas || !(t.futura && !futurasConf[String(t.id)] && !t.inactive));
     const d = new Date(t.date + 'T12:00:00');
-    return d.getMonth() === m && d.getFullYear() === y && t.type !== 'skip' && !(t.futura && !futurasConf[String(t.id)] && !t.inactive);
+    return d.getMonth() === m && d.getFullYear() === y && t.type !== 'skip' && (incluirFuturasNaoConfirmadas || !(t.futura && !futurasConf[String(t.id)] && !t.inactive));
   });
+}
+
+function getMonthTransactions() {
+  return _buildMonthTransactions(false);
 }
 
 // Igual ao getMonthTransactions mas inclui futuras não confirmadas (para renderFuturas e renderContas)
 function getMonthTransactionsIncludingFutura() {
-  const m = currentDate.getMonth();
-  const y = currentDate.getFullYear();
-  const all = [...transactions];
-
-  recurrents.forEach(r => {
-    if (r.recurrence !== 'fixed') return;
-    const cy = r.createdYear ?? 0;
-    const cm = r.createdMonth ?? 0;
-    if (y < cy || (y === cy && m < cm)) return;
-    if (alreadyExists(r.id, y, m)) return;
-    all.push({
-      id: `v-${r.id}-${y}-${m}`,
-      recId: r.id,
-      desc: r.desc,
-      amount: r.amount,
-      category: r.category,
-      type: r.type,
-      recurrence: r.recurrence,
-      valueType: r.valueType || 'fixed',
-      futura: r.futura || false,
-      inactive: !r.active,
-      year: y, month: m,
-      date: `${y}-${String(m+1).padStart(2,'0')}-${String(r.day||1).padStart(2,'0')}`,
-      isVirtual: true
-    });
-  });
-
-  return all.filter(t => {
-    if (t.year !== undefined) return t.year === y && t.month === m && t.type !== 'skip';
-    const d = new Date(t.date + 'T12:00:00');
-    return d.getMonth() === m && d.getFullYear() === y && t.type !== 'skip';
-  });
+  return _buildMonthTransactions(true);
 }
 
 async function addTransaction() {
@@ -286,8 +260,8 @@ async function confirmSkipMonth() {
 
   _pendingDeleteId = null;
   document.getElementById('confirmModal').style.display = 'none';
-  await storageSet('financa_pag', JSON.stringify(pagamentos));
-  await storageSet('financa_fut', JSON.stringify(futurasConf));
+  await storageSet(KEYS.pag, JSON.stringify(pagamentos));
+  await storageSet(KEYS.fut, JSON.stringify(futurasConf));
   await save();
   await updateAll();
 }
@@ -337,8 +311,8 @@ async function confirmDelete() {
 
   _pendingDeleteId = null;
   document.getElementById('confirmModal').style.display = 'none';
-  await storageSet('financa_pag', JSON.stringify(pagamentos));
-  await storageSet('financa_fut', JSON.stringify(futurasConf));
+  await storageSet(KEYS.pag, JSON.stringify(pagamentos));
+  await storageSet(KEYS.fut, JSON.stringify(futurasConf));
   await save();
   await updateAll();
 }
@@ -365,8 +339,8 @@ async function confirmRecDelete() {
   toRemove.forEach(sid => { delete pagamentos[sid]; delete futurasConf[sid]; });
   _pendingRecData = null;
   document.getElementById('confirmRecModal').style.display = 'none';
-  await storageSet('financa_pag', JSON.stringify(pagamentos));
-  await storageSet('financa_fut', JSON.stringify(futurasConf));
+  await storageSet(KEYS.pag, JSON.stringify(pagamentos));
+  await storageSet(KEYS.fut, JSON.stringify(futurasConf));
   await save();
   await updateAll();
 }

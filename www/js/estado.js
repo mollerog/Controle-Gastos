@@ -28,6 +28,26 @@ const CATEGORIES = {
 // Paleta de cores exclusiva para gráficos — independente das cores de receita/despesa
 const COLORS = ['#64b5f6','#ffb74d','#e040fb','#4db6ac','#f06292','#9575cd','#4dd0e1','#a5d6a7','#ff8a65','#90a4ae','#fff176','#ce93d8'];
 
+
+// Nomes das chaves de armazenamento — use SEMPRE KEYS.x, nunca o texto direto.
+// (Mudar um valor aqui faz os usuários "perderem" os dados salvos na chave antiga.)
+const KEYS = Object.freeze({
+  txs:        'financa_txs',
+  rec:        'financa_rec',
+  dismissed:  'financa_dismissed',
+  pag:        'financa_pag',
+  fut:        'financa_fut',
+  cats:       'financa_cats',
+  theme:      'financa_theme',
+  safety:     'financa_safety_backup',
+  pinLegacy:  'financa_pin',
+  pinHash:    'financa_pin_hash',
+  pinSalt:    'financa_pin_salt',
+  pinEnabled: 'financa_pin_enabled',
+  bioEnabled: 'financa_bio_enabled',
+  bioCredId:  'financa_bio_cred_id',
+});
+
 let currentType = 'income';
 let currentFilter = 'all';
 let currentSort = 'date-desc';

@@ -1,12 +1,12 @@
 // Tema, configurações, exportação (CSV/PDF) e backup
 // ─── Theme ────────────────────────────────────────────────────────
-let currentTheme = localStorage.getItem('financa_theme') || 'dark';
+let currentTheme = localStorage.getItem(KEYS.theme) || 'dark';
 
 function applyTheme(theme) {
   currentTheme = theme;
   document.body.classList.toggle('light', theme === 'light');
   // theme toggle button removed — theme controlled via settings
-  localStorage.setItem('financa_theme', theme);
+  localStorage.setItem(KEYS.theme, theme);
 }
 
 function toggleTheme() {
@@ -101,12 +101,12 @@ async function resetAllData() {
   futurasConf      = {};
   customCategories = { income: [], expense: [] };
   await Promise.all([
-    storageSet('financa_txs',       '[]'),
-    storageSet('financa_rec',       '[]'),
-    storageSet('financa_dismissed', '[]'),
-    storageSet('financa_pag',       '{}'),
-    storageSet('financa_fut',       '{}'),
-    storageSet('financa_cats',      '{"income":[],"expense":[]}'),
+    storageSet(KEYS.txs,       '[]'),
+    storageSet(KEYS.rec,       '[]'),
+    storageSet(KEYS.dismissed, '[]'),
+    storageSet(KEYS.pag,       '{}'),
+    storageSet(KEYS.fut,       '{}'),
+    storageSet(KEYS.cats,      '{"income":[],"expense":[]}'),
   ]);
   document.getElementById('settingsModal').style.display = 'none';
   await updateAll();
@@ -313,27 +313,26 @@ async function applyBackupData(data) {
   futurasConf        = data.futurasConf        || {};
   dismissedBanners   = data.dismissedBanners   || [];
   await Promise.all([
-    storageSet('financa_txs',       JSON.stringify(transactions)),
-    storageSet('financa_rec',       JSON.stringify(recurrents)),
-    storageSet('financa_cats',      JSON.stringify(customCategories)),
-    storageSet('financa_pag',       JSON.stringify(pagamentos)),
-    storageSet('financa_fut',       JSON.stringify(futurasConf)),
-    storageSet('financa_dismissed', JSON.stringify(dismissedBanners)),
+    storageSet(KEYS.txs,       JSON.stringify(transactions)),
+    storageSet(KEYS.rec,       JSON.stringify(recurrents)),
+    storageSet(KEYS.cats,      JSON.stringify(customCategories)),
+    storageSet(KEYS.pag,       JSON.stringify(pagamentos)),
+    storageSet(KEYS.fut,       JSON.stringify(futurasConf)),
+    storageSet(KEYS.dismissed, JSON.stringify(dismissedBanners)),
   ]);
   if (data.theme) applyTheme(data.theme);
 }
 
 // Cópia de segurança automática antes de ações que substituem/apagam tudo
-const SAFETY_KEY = 'financa_safety_backup';
 
 async function createSafetyBackup(reason) {
   const snap = buildBackupObject();
   snap.safetyReason = reason;
-  await storageSet(SAFETY_KEY, JSON.stringify(snap)); // se falhar, lança erro e a ação é cancelada
+  await storageSet(KEYS.safety, JSON.stringify(snap)); // se falhar, lança erro e a ação é cancelada
 }
 
 async function getSafetyBackup() {
-  try { return JSON.parse(await storageGet(SAFETY_KEY) || 'null'); } catch { return null; }
+  try { return JSON.parse(await storageGet(KEYS.safety) || 'null'); } catch { return null; }
 }
 
 async function refreshUndoRestoreUI() {
@@ -354,7 +353,7 @@ async function undoLastRestore() {
   const when = new Date(snap.exportedAt).toLocaleString('pt-BR');
   if (!confirm(`Voltar aos dados de ${when}?\n\n• ${n} transações\n\nOs dados atuais serão substituídos.`)) return;
   await applyBackupData(snap);
-  await storageSet(SAFETY_KEY, 'null');
+  await storageSet(KEYS.safety, 'null');
   await updateAll();
   await refreshUndoRestoreUI();
   showBackupStatus(`✓ Dados anteriores recuperados (${n} transações).`, true);

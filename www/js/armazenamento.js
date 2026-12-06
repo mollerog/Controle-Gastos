@@ -32,12 +32,12 @@ async function storageSet(key, value) {
 
 async function loadData() {
   const [txRaw, recRaw, disRaw, pagRaw, futRaw, catRaw] = await Promise.all([
-    storageGet('financa_txs'),
-    storageGet('financa_rec'),
-    storageGet('financa_dismissed'),
-    storageGet('financa_pag'),
-    storageGet('financa_fut'),
-    storageGet('financa_cats')
+    storageGet(KEYS.txs),
+    storageGet(KEYS.rec),
+    storageGet(KEYS.dismissed),
+    storageGet(KEYS.pag),
+    storageGet(KEYS.fut),
+    storageGet(KEYS.cats)
   ]);
   transactions      = JSON.parse(txRaw  || '[]');
   recurrents        = JSON.parse(recRaw || '[]');
@@ -81,13 +81,13 @@ async function loadData() {
 
 async function save() {
   await Promise.all([
-    storageSet('financa_txs',       JSON.stringify(transactions)),
-    storageSet('financa_rec',       JSON.stringify(recurrents)),
-    storageSet('financa_dismissed', JSON.stringify(dismissedBanners))
+    storageSet(KEYS.txs,       JSON.stringify(transactions)),
+    storageSet(KEYS.rec,       JSON.stringify(recurrents)),
+    storageSet(KEYS.dismissed, JSON.stringify(dismissedBanners))
   ]);
 }
 
 async function saveCategories() {
-  await storageSet('financa_cats', JSON.stringify(customCategories));
+  await storageSet(KEYS.cats, JSON.stringify(customCategories));
 }
 // ─────────────────────────────────────────────────────────────────

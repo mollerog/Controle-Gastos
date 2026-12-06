@@ -669,7 +669,7 @@ async function toggleFutura(id) {
   // Para atrasadas, salva com o ID overdue- para não colidir com o mês original
   futurasConf[sid] = !futurasConf[sid];
   if (!futurasConf[sid]) delete futurasConf[sid];
-  await storageSet('financa_fut', JSON.stringify(futurasConf));
+  await storageSet(KEYS.fut, JSON.stringify(futurasConf));
   renderFuturas();
   await updateAll();
 }
@@ -747,7 +747,7 @@ async function togglePaga(id) {
   const sid = String(id);
   pagamentos[sid] = !pagamentos[sid];
   if (!pagamentos[sid]) delete pagamentos[sid];
-  await storageSet('financa_pag', JSON.stringify(pagamentos));
+  await storageSet(KEYS.pag, JSON.stringify(pagamentos));
   renderContas();
   renderRecurrents();
   updateSummary();

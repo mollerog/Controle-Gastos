@@ -5,8 +5,8 @@ let _pinMode = 'unlock'; // 'unlock' | 'set' | 'confirm'
 let _pinTemp = '';
 
 async function initPinLock() {
-  const pinEnabled = localStorage.getItem('financa_pin_enabled') === '1';
-  const biometricEnabled = localStorage.getItem('financa_bio_enabled') === '1';
+  const pinEnabled = localStorage.getItem(KEYS.pinEnabled) === '1';
+  const biometricEnabled = localStorage.getItem(KEYS.bioEnabled) === '1';
   updatePinSettingsUI();
   if (pinEnabled) {
     showPinLock('unlock');
@@ -69,17 +69,17 @@ async function hashPin(pin, saltHex) {
 async function storePin(pin) {
   const saltHex = _bufToHex(crypto.getRandomValues(new Uint8Array(16)));
   const hash = await hashPin(pin, saltHex);
-  localStorage.setItem('financa_pin_salt', saltHex);
-  localStorage.setItem('financa_pin_hash', hash);
-  localStorage.removeItem('financa_pin'); // remove PIN antigo em texto puro, se existir
+  localStorage.setItem(KEYS.pinSalt, saltHex);
+  localStorage.setItem(KEYS.pinHash, hash);
+  localStorage.removeItem(KEYS.pinLegacy); // remove PIN antigo em texto puro, se existir
 }
 
 async function verifyPin(pin) {
-  const saltHex = localStorage.getItem('financa_pin_salt');
-  const hash = localStorage.getItem('financa_pin_hash');
+  const saltHex = localStorage.getItem(KEYS.pinSalt);
+  const hash = localStorage.getItem(KEYS.pinHash);
   if (saltHex && hash) return (await hashPin(pin, saltHex)) === hash;
   // Migração: versões antigas guardavam o PIN em texto puro
-  const legacy = localStorage.getItem('financa_pin');
+  const legacy = localStorage.getItem(KEYS.pinLegacy);
   if (legacy !== null && pin === legacy) {
     await storePin(pin);
     return true;
@@ -88,9 +88,9 @@ async function verifyPin(pin) {
 }
 
 function clearStoredPin() {
-  localStorage.removeItem('financa_pin');
-  localStorage.removeItem('financa_pin_hash');
-  localStorage.removeItem('financa_pin_salt');
+  localStorage.removeItem(KEYS.pinLegacy);
+  localStorage.removeItem(KEYS.pinHash);
+  localStorage.removeItem(KEYS.pinSalt);
 }
 
 async function processPinInput() {
@@ -122,7 +122,7 @@ async function processPinInput() {
         updatePinDots();
         return;
       }
-      localStorage.setItem('financa_pin_enabled', '1');
+      localStorage.setItem(KEYS.pinEnabled, '1');
       hidePinLock();
       updatePinSettingsUI();
       // Reabre configurações para o usuário ver o status atualizado
@@ -138,12 +138,12 @@ async function processPinInput() {
 }
 
 function togglePinSetting() {
-  const enabled = localStorage.getItem('financa_pin_enabled') === '1';
+  const enabled = localStorage.getItem(KEYS.pinEnabled) === '1';
   if (enabled) {
     if (confirm('Desativar bloqueio por PIN?')) {
-      localStorage.removeItem('financa_pin_enabled');
+      localStorage.removeItem(KEYS.pinEnabled);
       clearStoredPin();
-      localStorage.removeItem('financa_bio_enabled');
+      localStorage.removeItem(KEYS.bioEnabled);
       updatePinSettingsUI();
     }
   } else {
@@ -154,18 +154,18 @@ function togglePinSetting() {
 }
 
 async function toggleBiometric() {
-  const enabled = localStorage.getItem('financa_bio_enabled') === '1';
-  const pinEnabled = localStorage.getItem('financa_pin_enabled') === '1';
+  const enabled = localStorage.getItem(KEYS.bioEnabled) === '1';
+  const pinEnabled = localStorage.getItem(KEYS.pinEnabled) === '1';
   if (!pinEnabled) { alert('Ative o PIN primeiro.'); return; }
   if (enabled) {
-    localStorage.removeItem('financa_bio_enabled');
-    localStorage.removeItem('financa_bio_cred_id');
+    localStorage.removeItem(KEYS.bioEnabled);
+    localStorage.removeItem(KEYS.bioCredId);
     updatePinSettingsUI();
     return;
   }
   const ok = await registerBiometric();
   if (ok) {
-    localStorage.setItem('financa_bio_enabled', '1');
+    localStorage.setItem(KEYS.bioEnabled, '1');
     updatePinSettingsUI();
     alert('Biometria ativada com sucesso!');
   } else {
@@ -212,8 +212,8 @@ async function registerBiometric() {
 }
 
 function updatePinSettingsUI() {
-  const pinEnabled = localStorage.getItem('financa_pin_enabled') === '1';
-  const bioEnabled = localStorage.getItem('financa_bio_enabled') === '1';
+  const pinEnabled = localStorage.getItem(KEYS.pinEnabled) === '1';
+  const bioEnabled = localStorage.getItem(KEYS.bioEnabled) === '1';
   const statusEl = document.getElementById('pinStatusText');
   const toggleEl = document.getElementById('pinToggleBtn');
   const bioEl    = document.getElementById('biometricBtnText');
