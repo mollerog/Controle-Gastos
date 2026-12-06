@@ -11,7 +11,7 @@ async function initPinLock() {
   if (pinEnabled) {
     showPinLock('unlock');
     if (biometricEnabled) {
-      document.getElementById('biometricLockBtn').style.display = '';
+      const lb = document.getElementById('biometricLockBtn'); if (lb) lb.style.display = '';
       setTimeout(tryBiometric, 400);
     }
   }

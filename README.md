@@ -1,6 +1,7 @@
 # 💰 Controle de Gastos
 
-Aplicativo mobile de controle financeiro pessoal — HTML, CSS e JavaScript puros, sem build, convertível para APK via Capacitor.
+Aplicativo web (PWA) de controle financeiro pessoal — HTML, CSS e JavaScript puros, sem build,
+com login e sincronização pelo Firebase.
 
 ## ✨ Funcionalidades
 
@@ -14,110 +15,130 @@ Aplicativo mobile de controle financeiro pessoal — HTML, CSS e JavaScript puro
   - Top 3 maiores gastos do mês
 - **Busca e filtro** de transações
 - **Receitas futuras**: transferência automática para mês seguinte como "atrasada"
-- **Exportação**: CSV, PDF e backup JSON (compatível com APK via Capacitor)
-- **PIN e Biometria**: proteção de acesso (PIN guardado com hash PBKDF2, nunca em texto puro)
+- **Exportação**: CSV, PDF e backup JSON
+- **Conta com e-mail e senha**: dados sincronizados entre aparelhos (Firebase)
+- **PWA**: instalável no celular e no computador, funciona sem internet
+- **PIN**: bloqueio local do aparelho (guardado com hash PBKDF2, nunca em texto puro)
 
 ## 🛠️ Tecnologias
 
 - HTML + CSS + JavaScript (vanilla), sem etapa de build
-- [Chart.js](https://www.chartjs.org/) 4.4.1 incluído em `www/vendor/` (funciona offline)
-- [Capacitor](https://capacitorjs.com/) para conversão em APK Android
-- `localStorage` para persistência dos dados
+- [Firebase](https://firebase.google.com/): Authentication (e-mail/senha), Firestore e Hosting — SDK 13.4.0 em `www/vendor/firebase/`
+- [Chart.js](https://www.chartjs.org/) 4.4.1 em `www/vendor/`
+- Fontes Fraunces e DM Mono locais em `www/vendor/fontes/` (nenhuma requisição ao Google Fonts)
 
-## 📱 Como usar no navegador
+## 🚀 Primeira configuração do Firebase (uma vez só)
 
-Abra o arquivo `www/index.html` diretamente no navegador.
+1. No [Console do Firebase](https://console.firebase.google.com/), **crie um projeto** (o Google Analytics é opcional).
+2. **Authentication** → Começar → **E-mail/senha** → Ativar.
+   Em *Templates*, mude o idioma para **Português** (e-mail de recuperação de senha).
+3. **Firestore Database** → Criar banco → modo **produção** → local **`southamerica-east1` (São Paulo)**.
+   ⚠️ O local **não pode ser mudado depois**.
+4. Configurações do projeto → *Seus apps* → **Adicionar app da Web** (ícone `</>`).
+   Copie o objeto `firebaseConfig` para **`www/js/firebase-config.js`**, substituindo os valores `demo-…`.
+   Esses valores não são secretos — quem protege os dados são as regras em `firestore.rules`.
+5. No terminal do VS Code, na pasta do projeto:
+   ```bash
+   npm install
+   npx firebase login
+   npx firebase use --add      # escolha o projeto criado no passo 1
+   npm run deploy
+   ```
+   O endereço do app aparece no final (algo como `https://SEU-PROJETO.web.app`).
 
-## 🧪 Testes automáticos
-
-Os testes abrem o app num navegador invisível e usam ele de verdade (lançar, exportar, PIN, backup…).
-Rode **antes de gerar um APK novo**.
+## 💻 Desenvolvimento
 
 ```bash
 npm install
-npx playwright install chromium   # só na primeira vez
+npx playwright install chromium   # só na primeira vez (para os testes)
+npm run dev                       # abre em http://localhost:5000
+```
+
+Com `projectId` começando por `demo-` em `firebase-config.js`, o app usa **emuladores locais**:
+login e dados de teste ficam só no seu computador e somem ao parar o `npm run dev`.
+
+> ⚠️ Não dá mais para abrir o `index.html` direto (dois cliques): o login exige um servidor.
+> Use sempre `npm run dev`.
+
+## 🧪 Testes automáticos
+
+```bash
 npm test
 ```
 
-Ficam em `tests/app.test.js`. Ao corrigir um bug, vale acrescentar um teste que o reproduza.
+Sobe os emuladores e roda:
+- `tests/regras.test.js` — **regras de segurança**: um usuário não consegue ler nem gravar dados de outro.
+- `tests/app.test.js` — o app de verdade num navegador invisível: cadastro, login, sincronização entre
+  aparelhos, uso offline, lançamentos, projeção, PIN, backup…
 
-## 📦 Como gerar o APK
+`npm run deploy` **roda os testes antes** e se recusa a publicar se algum falhar ou se a
+configuração ainda for a de teste (`demo-`).
 
-Pré-requisitos: [Node.js](https://nodejs.org/) 22+ e [Android Studio](https://developer.android.com/studio).
-Testado com Capacitor 9.
+## 📦 Publicar uma nova versão
 
 ```bash
-# 1. Criar a pasta do projeto Android (fora deste repositório)
-mkdir controle-gastos-app && cd controle-gastos-app
-npm init -y
-
-# 2. Instalar o Capacitor e a plataforma Android
-npm install @capacitor/core @capacitor/cli @capacitor/android
-
-# 3. Instalar os plugins usados pelo app
-npm install @capacitor/preferences @capacitor/filesystem @capacitor/share \
-            @capacitor/status-bar @capgo/capacitor-native-biometric
-
-# 4. Copiar a pasta do app
-cp -r ../controle-gastos/www ./www
-
-# 5. Inicializar e adicionar o Android
-npx cap init "Controle de Gastos" com.mollero.controlegastos --web-dir www
-npx cap add android
-
-# 6. Sincronizar e abrir no Android Studio
-npx cap sync
-npx cap open android
+npm run deploy
 ```
 
-No Android Studio: **Build → Generate Signed Bundle / APK**.
+Os usuários recebem a versão nova ao abrir o app com internet (o service worker busca sempre a versão
+mais recente e usa a guardada só quando está offline).
 
-Sempre que alterar o app, copie de novo a pasta `www/` e rode `npx cap sync`.
+Ao **criar ou remover arquivos** em `www/`, atualize a lista `ARQUIVOS` em `www/sw.js`
+(o teste "service worker" avisa se esquecer).
 
-### Plugins e para que servem
+## 🗄️ Como os dados ficam no Firestore
 
-| Plugin | Uso no app | Sem ele |
-|---|---|---|
-| `@capacitor/preferences` | Armazenamento dos dados no APK | Usa `localStorage` |
-| `@capacitor/filesystem` + `@capacitor/share` | Exportar CSV / PDF / backup | Exportação não funciona no APK |
-| `@capacitor/status-bar` | Evita que a barra de status cubra o app | Barra pode sobrepor o conteúdo |
-| `@capgo/capacitor-native-biometric` | Desbloqueio por biometria | Só PIN |
+```
+usuarios/{uid}/meses/{AAAA-MM}   { txs: "<JSON das transações do mês>" }
+usuarios/{uid}/dados/{chave}     { valor: "<JSON>" }   ← recorrentes, categorias, pagamentos…
+```
 
-> ⚠️ **Instale o `@capacitor/preferences` desde o primeiro build.** Se o app já tiver dados salvos sem ele
-> (em `localStorage`) e o plugin for adicionado depois, o app passa a ler do Preferences, que estará vazio —
-> os dados parecem sumir. Faça um **backup JSON** antes e importe depois.
+- Transações separadas **por mês**: cada documento fica bem abaixo do limite de 1 MB, e cada alteração envia
+  só o mês modificado — importante para a cota gratuita (20 mil gravações e 50 mil leituras por dia, somando todos os usuários).
+- Ao abrir o app, ele lê 1 documento por mês com dados + até 5 de configuração.
+- Tema e PIN ficam só no aparelho (não sincronizam).
+- **Conflito**: se a mesma conta editar o mesmo mês em dois aparelhos sem internet, vale a última gravação.
 
 ## 📂 Estrutura
 
 ```
 controle-gastos/
-├── www/                     # O app (é esta pasta que vai para o Capacitor)
-│   ├── index.html           # Telas e modais
-│   ├── css/estilos.css      # Estilos (tema escuro e claro)
-│   ├── vendor/              # Bibliotecas externas (Chart.js)
-│   └── js/                  # Lógica, carregada nesta ordem:
-│       ├── estado.js          # Constantes e estado global
-│       ├── armazenamento.js   # Leitura/gravação dos dados, escape de HTML
+├── www/                      # O app (é esta pasta que vai para o Firebase Hosting)
+│   ├── index.html            # Telas e modais
+│   ├── sw.js                 # Service worker (funcionamento offline)
+│   ├── manifest.webmanifest  # Dados do PWA (nome, ícones, cores)
+│   ├── icones/               # Ícones do app
+│   ├── css/estilos.css
+│   ├── vendor/               # Bibliotecas de terceiros (Firebase, Chart.js, fontes)
+│   └── js/                   # Lógica, carregada nesta ordem:
+│       ├── firebase-config.js # Configuração do projeto Firebase
+│       ├── estado.js          # Constantes, chaves de armazenamento (KEYS) e estado global
+│       ├── armazenamento.js   # Leitura/gravação (nuvem ou aparelho), escape de HTML
 │       ├── configuracoes.js   # Tema, configurações, exportação e backup
 │       ├── formulario.js      # Abas, categorias, formulário, duplicação
 │       ├── transacoes.js      # Transações do mês, adicionar e excluir
 │       ├── listas.js          # Listas, recorrentes, banners e edição
 │       ├── painel.js          # Painel inicial, gráficos, projeção, A Pagar/Receber
-│       ├── pin.js             # PIN e biometria
-│       └── inicio.js          # Inicialização (sempre por último)
-├── tests/                   # Testes automáticos (npm test)
-├── package.json             # Só para os testes — o app não precisa de build
+│       ├── pin.js             # PIN
+│       ├── conta.js           # Tela de login, conta e indicador de sincronização
+│       ├── inicio.js          # Inicialização (espera o login)
+│       └── nuvem.mjs          # Módulo Firebase: login e sincronização (window.Nuvem)
+├── firestore.rules           # Regras de segurança do banco
+├── firebase.json             # Hosting, regras e emuladores
+├── tests/                    # Testes automáticos (npm test)
+├── scripts/                  # Verificação antes de publicar
 ├── PENDENCIAS.md
 └── README.md
 ```
 
-Os arquivos JS são scripts comuns (não módulos) e compartilham o escopo global, por isso a
-**ordem dos `<script>` no `index.html` importa**. Módulos ES não foram usados porque não
-funcionam ao abrir o `index.html` direto do disco (`file://`).
+Os arquivos `js/*.js` são scripts comuns que compartilham o escopo global, por isso a **ordem dos
+`<script>` no `index.html` importa**. Só `nuvem.mjs` é módulo (o SDK do Firebase exige).
 
-## 🔒 Dados
+## 🔒 Dados e privacidade
 
-Todos os dados ficam salvos localmente no dispositivo via `localStorage`. Nenhum dado é enviado para servidores externos. A única requisição externa é a fonte do Google Fonts; sem internet, o app usa uma fonte padrão do sistema.
+- Os dados de cada usuário ficam no Firestore, acessíveis **somente** pela própria conta (ver `firestore.rules`).
+- Uma cópia fica no aparelho para funcionar offline; ao **Sair**, essa cópia e o PIN são apagados.
+- O app não usa analytics nem faz requisições a outros sites.
 
 ---
 

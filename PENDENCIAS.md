@@ -1,21 +1,25 @@
 # Pendências
 
-## ⚠️ Antes de gerar o próximo APK para os usuários
+## Para colocar no ar (web/PWA com Firebase)
 
-- [ ] **Verificar se o APK atual foi gerado com `@capacitor/preferences`.**
-  Na pasta do projeto Capacitor, rode:
-  ```bash
-  npm ls @capacitor/preferences
-  ```
-  - Aparece uma versão → pode gerar o APK novo normalmente (com o plugin).
-  - Aparece `(empty)` → gere o APK novo **também sem** o plugin. Adicionar agora faz os
-    dados dos usuários parecerem sumir (o app passa a ler do Preferences, que está vazio).
-  - Se for adicionar o plugin no futuro, é preciso antes criar uma migração que copie os dados
-    do `localStorage` para o Preferences.
+- [ ] Criar o projeto no Firebase e seguir "Primeira configuração do Firebase" no README.
+- [ ] Testar no celular: abrir o endereço, **instalar** (Android: menu → "Instalar app";
+      iPhone: Safari → Compartilhar → "Adicionar à Tela de Início"), criar conta, lançar, fechar e reabrir.
+- [ ] Testar offline no celular: modo avião → abrir o app → lançar → desligar modo avião → conferir em outro aparelho.
+- [ ] Testar "Esqueci a senha" com um e-mail real (confere o template em português).
 
-- [ ] Rodar `npm test` (ver README) — tudo deve passar.
-- [ ] Instalar a versão nova no próprio celular e conferir se os dados continuam lá antes de distribuir.
-- [ ] Testar no celular: criar PIN, desbloquear, biometria.
+## Migração dos usuários atuais (APK → web)
+
+Caminho já disponível no app: no APK, **Exportar backup completo** → no app web, criar conta →
+**Importar backup**. Os dados vão para a nuvem da conta.
+
+- [ ] Planejar como orientar os usuários (e o que fazer se algo der errado).
+- [ ] Ver se vale uma tela de "importar dados do aparelho" mais guiada.
+
+## APK (pausado)
+
+- [ ] Se o APK voltar: verificar se o APK antigo usava `@capacitor/preferences`
+      (`npm ls @capacitor/preferences` no projeto Capacitor) antes de qualquer atualização.
 
 ## Próximas melhorias planejadas
 
@@ -24,3 +28,4 @@
 - [ ] Importar extrato do banco (CSV) sem duplicar lançamentos
 - [ ] Guardar valores em centavos (evitar erros de arredondamento)
 - [ ] Objetivos / metas de economia
+- [ ] Firebase App Check (dificulta uso da API por scripts fora do app)

@@ -1,35 +1,67 @@
-// Testes de ponta a ponta: abrem www/index.html num Chromium sem tela e usam o app.
-// Rodar:  npm install  →  npx playwright install chromium  →  npm test
-const { test, before, after, beforeEach } = require('node:test');
+// Testes de ponta a ponta: abrem o app (servido pelo emulador do Firebase Hosting)
+// num Chromium sem tela e usam ele de verdade, com login e Firestore emulados.
+// Rodar com:  npm test   (sobe os emuladores automaticamente)
+const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { chromium } = require('playwright');
 
-const APP = 'file://' + path.join(__dirname, '..', 'www', 'index.html');
-let browser, ctx, page, jsErrors;
+const APP = 'http://localhost:5000/';
+let browser, ctx, page, jsErrors, externas;
 
-before(async () => { browser = await chromium.launch(); });
+// CHROMIUM_PATH: opcional, para usar um Chromium já instalado em vez do baixado pelo Playwright
+before(async () => { browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}); });
 after(async () => { await browser.close(); });
 
+async function novoAparelho() {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+  const ext = [];
+  // Nenhuma requisição pode sair para a internet (fontes, CDNs…): só o próprio app e os emuladores
+  await c.route(u => !['localhost', '127.0.0.1'].includes(u.hostname), r => { ext.push(r.request().url()); r.abort(); });
+  const p = await c.newPage();
+  const errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  p.on('dialog', d => d.accept());
+  await p.goto(APP);
+  return { c, p, errs, ext };
+}
+
 beforeEach(async () => {
-  if (ctx) await ctx.close();
-  ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
-  await ctx.route(/^https?:/, r => r.abort()); // simula celular sem internet
-  page = await ctx.newPage();
-  jsErrors = [];
-  page.on('pageerror', e => jsErrors.push(e.message));
-  page.on('dialog', d => d.accept());           // confirma todos os confirm()/alert()
-  await page.goto(APP);
-  await page.waitForFunction(() => typeof updateAll === 'function');
+  ({ c: ctx, p: page, errs: jsErrors, ext: externas } = await novoAparelho());
 });
+afterEach(async () => { await ctx.close(); });
 
-const wait = ms => page.waitForTimeout(ms);
-async function reload() { await page.reload(); await wait(800); }
+const wait = (ms, p = page) => p.waitForTimeout(ms);
+const pronto = (p = page) => p.waitForFunction(() => typeof _appIniciado !== 'undefined' && _appIniciado, null, { timeout: 15000 });
+const sincronizado = (p = page) => p.waitForFunction(() => window.Nuvem && Nuvem.pendentes === 0, null, { timeout: 15000 });
+async function reload(p = page) { await sincronizado(p); await p.reload(); await pronto(p); }
+const emailNovo = () => `teste-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemplo.com`;
+
+async function cadastrar(p = page, email = emailNovo(), senha = 'senha123') {
+  await p.waitForSelector('#loginForm', { state: 'visible' });
+  await p.click('#loginTrocaModo');               // → modo "Criar conta"
+  await p.fill('#loginEmail', email);
+  await p.fill('#loginSenha', senha);
+  await p.fill('#loginSenha2', senha);
+  await p.click('#loginBotao');
+  await pronto(p);
+  return { email, senha };
+}
+async function entrar(p, email, senha) {
+  await p.waitForSelector('#loginForm', { state: 'visible' });
+  await p.fill('#loginEmail', email);
+  await p.fill('#loginSenha', senha);
+  await p.click('#loginBotao');
+  await pronto(p);
+}
+
 const today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), date: d.toISOString().slice(0, 10) }; };
+const tx = (o) => { const { y, m, date } = today(); return { id: Math.random(), amount: 10, date, category: 'Outros', type: 'expense', recurrence: 'once', year: y, month: m, desc: 'x', ...o }; };
+const fixa = (o) => { const { y, m } = today(); return { id: Math.random(), amount: 100, category: 'Outros', type: 'expense', recurrence: 'fixed', day: 10, active: true, valueType: 'fixed', createdYear: y, createdMonth: m, desc: 'fixa', ...o }; };
 
-// Grava dados direto no estado do app e recarrega
+// Grava dados direto no estado do app, espera sincronizar e recarrega
 async function seed({ txs = [], recs = [], cats } = {}) {
   await page.evaluate(async ({ txs, recs, cats }) => {
     transactions.push(...txs); recurrents.push(...recs);
@@ -38,18 +70,107 @@ async function seed({ txs = [], recs = [], cats } = {}) {
   }, { txs, recs, cats });
   await reload();
 }
-const tx = (o) => { const { y, m, date } = today(); return { id: Math.random(), amount: 10, date, category: 'Outros', type: 'expense', recurrence: 'once', year: y, month: m, desc: 'x', ...o }; };
-const fixa = (o) => { const { y, m } = today(); return { id: Math.random(), amount: 100, category: 'Outros', type: 'expense', recurrence: 'fixed', day: 10, active: true, valueType: 'fixed', createdYear: y, createdMonth: m, desc: 'fixa', ...o }; };
 
-test('abre sem internet, sem erros e com os gráficos', async () => {
+// ─── Login ────────────────────────────────────────────────────────
+
+test('sem login mostra a tela de entrada; cadastro abre o app', async () => {
+  assert.ok(await page.isVisible('#loginForm'));
+  await cadastrar();
+  assert.ok(!(await page.isVisible('#loginScreen')));
+  await page.evaluate(() => openSettings());
+  assert.match(await page.innerText('#contaEmail'), /@exemplo\.com/);
+});
+
+test('erros de login aparecem em português', async () => {
+  const conta = await cadastrar();
+  await page.evaluate(() => { _saindo = false; });
+  await page.evaluate(() => sairDaConta()); await page.waitForSelector('#loginForm', { state: 'visible' });
+  await page.fill('#loginEmail', conta.email);
+  await page.fill('#loginSenha', 'senhaErrada');
+  await page.click('#loginBotao');
+  await page.waitForFunction(() => document.getElementById('loginErro').textContent.length > 0);
+  assert.equal(await page.innerText('#loginErro'), 'E-mail ou senha incorretos.');
+  // cadastro com senhas diferentes
+  await page.click('#loginTrocaModo');
+  await page.fill('#loginSenha', 'abcdef'); await page.fill('#loginSenha2', 'abcdeg');
+  await page.click('#loginBotao');
+  assert.equal(await page.innerText('#loginErro'), 'As senhas não são iguais.');
+});
+
+test('continua logado ao reabrir, e sair limpa o aparelho', async () => {
+  await cadastrar();
+  await seed({ txs: [tx({ desc: 'Persistente' })] });
+  assert.equal(await page.evaluate(() => transactions[0].desc), 'Persistente');
+  await page.evaluate(() => localStorage.setItem(KEYS.pinHash, 'x'));
+  await page.evaluate(() => sairDaConta());
+  await page.waitForSelector('#loginForm', { state: 'visible' });
+  assert.equal(await page.evaluate(() => localStorage.getItem(KEYS.pinHash)), null);
+  assert.equal(await page.evaluate(() => typeof transactions === 'undefined' ? 0 : transactions.length), 0);
+});
+
+// ─── Nuvem ────────────────────────────────────────────────────────
+
+test('dados aparecem em outro aparelho com a mesma conta', async () => {
+  const conta = await cadastrar();
+  await seed({ txs: [tx({ desc: 'Lançado no celular', amount: 42 })], recs: [fixa({ desc: 'Aluguel' })], cats: [{ name: 'Pets', icon: '🐶' }] });
+  const outro = await novoAparelho();
+  await entrar(outro.p, conta.email, conta.senha);
+  const dados = await outro.p.evaluate(() => ({ tx: transactions.map(t => t.desc), rec: recurrents.map(r => r.desc), cats: customCategories.expense.map(c => c.name) }));
+  assert.deepEqual(dados, { tx: ['Lançado no celular'], rec: ['Aluguel'], cats: ['Pets'] });
+  await outro.c.close();
+});
+
+test('outra conta não vê os dados', async () => {
+  await cadastrar();
+  await seed({ txs: [tx({ desc: 'Segredo' })] });
+  const outro = await novoAparelho();
+  await cadastrar(outro.p);
+  assert.equal(await outro.p.evaluate(() => transactions.length), 0);
+  await outro.c.close();
+});
+
+test('transações de meses diferentes ficam em documentos separados e excluir sincroniza', async () => {
+  const conta = await cadastrar();
+  await seed({ txs: [tx({ desc: 'Nov', year: 2026, month: 10, date: '2026-11-05' }), tx({ desc: 'Dez', year: 2026, month: 11, date: '2026-12-05' })] });
+  await page.evaluate(async () => { transactions = transactions.filter(t => t.desc !== 'Nov'); await save(); });
+  await sincronizado();
+  const outro = await novoAparelho();
+  await entrar(outro.p, conta.email, conta.senha);
+  assert.deepEqual(await outro.p.evaluate(() => transactions.map(t => t.desc)), ['Dez']);
+  await outro.c.close();
+});
+
+test('funciona offline: abre, lança, e sincroniza ao voltar a internet', async () => {
+  const conta = await cadastrar();
+  await seed({ txs: [tx({ desc: 'Antes' })] });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await reload();                                    // garante o service worker controlando a página
+  await ctx.setOffline(true);
+  await page.reload(); await pronto();               // abre sem internet
+  assert.deepEqual(await page.evaluate(() => transactions.map(t => t.desc)), ['Antes']);
+  await page.evaluate(async () => { transactions.push({ ...transactions[0], id: 999, desc: 'Offline' }); await save(); });
+  await page.waitForFunction(() => document.getElementById('syncIndicator').textContent.includes('offline'));
+  await ctx.setOffline(false);
+  await sincronizado();
+  const outro = await novoAparelho();
+  await entrar(outro.p, conta.email, conta.senha);
+  assert.deepEqual((await outro.p.evaluate(() => transactions.map(t => t.desc))).sort(), ['Antes', 'Offline']);
+  await outro.c.close();
+});
+
+// ─── App ──────────────────────────────────────────────────────────
+
+test('abre sem erros, com gráficos, e sem acessar sites externos', async () => {
+  await cadastrar();
   await seed({ txs: [tx({ type: 'income', amount: 1000, category: 'Salário' }), tx({ amount: 50 })] });
-  const charts = await page.evaluate(() => Object.keys(Chart.instances).length);
-  assert.ok(charts >= 3, `esperava gráficos, achei ${charts}`);
+  assert.ok(await page.evaluate(() => Object.keys(Chart.instances).length) >= 3);
   for (const i of [1, 2, 3, 4, 5]) { await page.click(`.tabs button:nth-child(${i})`); await wait(150); }
   assert.deepEqual(jsErrors, []);
+  assert.deepEqual(externas, []);
 });
 
 test('lançar pelo formulário: única, fixa e parcelada, e persistir', async () => {
+  await cadastrar();
   const { date } = today();
   async function add({ type, rec, desc, amount, parcels }) {
     await page.click('.tabs button:nth-child(2)');
@@ -69,12 +190,12 @@ test('lançar pelo formulário: única, fixa e parcelada, e persistir', async ()
   await add({ type: 'expense', rec: 'fixed', desc: 'Aluguel', amount: 1500 });
   await add({ type: 'expense', rec: 'installment', desc: 'TV', amount: 200, parcels: 10 });
   await reload();
-  const st = await page.evaluate(() => ({ tx: transactions.length, rec: recurrents.length }));
-  assert.deepEqual(st, { tx: 12, rec: 1 }); // 1 + 1 + 10 parcelas, 1 fixa
+  assert.deepEqual(await page.evaluate(() => ({ tx: transactions.length, rec: recurrents.length })), { tx: 12, rec: 1 });
   assert.ok((await page.innerText('#tab-lancamentos')).includes('Mercado'));
 });
 
 test('projeção do mês não conta despesa fixa duas vezes', async () => {
+  await cadastrar();
   const f = fixa({ amount: 1500, desc: 'Aluguel' });
   await seed({ txs: [tx({ type: 'income', amount: 5000 }), tx({ amount: 350.5 })], recs: [f] });
   const saldo = () => page.innerText('#projecaoSaldo');
@@ -82,14 +203,23 @@ test('projeção do mês não conta despesa fixa duas vezes', async () => {
   assert.match(await saldo(), /3\.149,50/);
   assert.match(await lista(), /Despesas lançadas\s+R\$\s*350,50/);
   assert.match(await lista(), /Despesas pendentes\s+R\$\s*1\.500,00/);
-  // depois de lançar o aluguel, o saldo projetado continua o mesmo
   const { y, m } = today();
   await seed({ txs: [tx({ recId: f.id, amount: 1500, recurrence: 'fixed', date: `${y}-${String(m + 1).padStart(2, '0')}-10` })] });
   assert.match(await saldo(), /3\.149,50/);
   assert.match(await lista(), /Despesas pendentes\s+R\$\s*0,00/);
 });
 
+test('receita futura não confirmada fica fora do saldo, mas aparece em A Receber', async () => {
+  await cadastrar();
+  await seed({ txs: [tx({ type: 'income', amount: 1000, desc: 'Salário' }), tx({ type: 'income', amount: 777, desc: 'Freela futuro', futura: true, category: 'Salário' })] });
+  assert.deepEqual(await page.evaluate(() => getMonthTransactions().map(t => t.desc)), ['Salário']);
+  assert.deepEqual((await page.evaluate(() => getMonthTransactionsIncludingFutura().map(t => t.desc))).sort(), ['Freela futuro', 'Salário']);
+  await page.click('.tabs button:nth-child(5)'); await wait(200);
+  assert.ok((await page.innerText('#tab-futuras')).includes('Freela futuro'));
+});
+
 test('exporta CSV e backup', async () => {
+  await cadastrar();
   await seed({ txs: [tx({ desc: 'Café', amount: 7.5 })] });
   for (const fn of ['exportCSV', 'exportBackup']) {
     const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(f => window[f](), fn)]);
@@ -100,6 +230,7 @@ test('exporta CSV e backup', async () => {
 });
 
 test('PIN: guarda hash, recusa errado, aceita certo, migra formato antigo', async () => {
+  await cadastrar();
   const type = async pin => { for (const k of pin) await page.evaluate(k => pinKeyPress(k), k); await wait(900); };
   const locked = () => page.evaluate(() => document.getElementById('pinLockScreen').classList.contains('visible'));
   await page.evaluate(() => showPinLock('set'));
@@ -110,7 +241,6 @@ test('PIN: guarda hash, recusa errado, aceita certo, migra formato antigo', asyn
   await reload(); assert.ok(await locked());
   await type('0000'); assert.ok(await locked());
   await type('1234'); assert.ok(!(await locked()));
-  // formato antigo (texto puro) continua funcionando e é convertido
   await page.evaluate(() => { localStorage.removeItem(KEYS.pinHash); localStorage.removeItem(KEYS.pinSalt); localStorage.setItem(KEYS.pinLegacy, '4321'); });
   await reload(); await type('4321');
   assert.ok(!(await locked()));
@@ -118,6 +248,7 @@ test('PIN: guarda hash, recusa errado, aceita certo, migra formato antigo', asyn
 });
 
 test('texto com HTML/código não é executado e aparece literal', async () => {
+  await cadastrar();
   const evil = '<img src=x onerror="window.__pwned=1">';
   await seed({
     cats: [{ name: 'Cat ' + evil, icon: evil }],
@@ -131,6 +262,7 @@ test('texto com HTML/código não é executado e aparece literal', async () => {
 });
 
 test("categoria com apóstrofo pode ser excluída", async () => {
+  await cadastrar();
   await seed({ cats: [{ name: "Pão d'água", icon: '🍞' }] });
   await page.click('.tabs button:nth-child(2)'); await page.click('#btnExpense'); await page.click('#categoryBtn'); await wait(200);
   await page.locator('#categoryDropdown .custom-select-option', { hasText: "Pão d'água" }).locator('.cat-del-act').click();
@@ -138,7 +270,8 @@ test("categoria com apóstrofo pode ser excluída", async () => {
   assert.ok(await page.evaluate(() => !customCategories.expense.some(c => c.name === "Pão d'água")));
 });
 
-test('restaurar backup mantém recorrências após reabrir, e dá para desfazer', async () => {
+test('restaurar backup envia para a nuvem, mantém recorrências e dá para desfazer', async () => {
+  const conta = await cadastrar();
   await seed({ txs: [tx({ desc: 'Original' })], recs: [fixa({ desc: 'Fixa original' })] });
   const bk = { version: 1, exportedAt: new Date().toISOString(),
     transactions: [tx({ desc: 'Do backup' })], recurrents: [fixa({ desc: 'Internet' })],
@@ -149,12 +282,18 @@ test('restaurar backup mantém recorrências após reabrir, e dá para desfazer'
   await page.setInputFiles('input[type=file][accept=".json"]', file); await wait(500);
   await reload();
   assert.deepEqual(await page.evaluate(() => recurrents.map(r => r.desc)), ['Internet']);
+  // o backup restaurado está na nuvem: outro aparelho vê
+  const outro = await novoAparelho();
+  await entrar(outro.p, conta.email, conta.senha);
+  assert.deepEqual(await outro.p.evaluate(() => transactions.map(t => t.desc)), ['Do backup']);
+  await outro.c.close();
   await page.evaluate(() => openSettings()); await wait(200);
   await page.click('#undoRestoreBtn'); await wait(300); await reload();
   assert.deepEqual(await page.evaluate(() => [transactions[0].desc, recurrents[0].desc]), ['Original', 'Fixa original']);
 });
 
 test('apagar tudo pode ser desfeito', async () => {
+  await cadastrar();
   await seed({ txs: [tx({ desc: 'Guardar' })] });
   await page.evaluate(() => resetAllData()); await wait(300); await reload();
   assert.equal(await page.evaluate(() => transactions.length), 0);
@@ -163,12 +302,21 @@ test('apagar tudo pode ser desfeito', async () => {
   assert.equal(await page.evaluate(() => transactions[0].desc), 'Guardar');
 });
 
-test('receita futura não confirmada fica fora do saldo, mas aparece em A Receber', async () => {
-  await seed({ txs: [tx({ type: 'income', amount: 1000, desc: 'Salário' }), tx({ type: 'income', amount: 777, desc: 'Freela futuro', futura: true, category: 'Salário' })] });
-  const mes = await page.evaluate(() => getMonthTransactions().map(t => t.desc));
-  const todas = await page.evaluate(() => getMonthTransactionsIncludingFutura().map(t => t.desc));
-  assert.deepEqual(mes, ['Salário']);
-  assert.deepEqual(todas.sort(), ['Freela futuro', 'Salário']);
-  await page.click('.tabs button:nth-child(5)'); await wait(200);
-  assert.ok((await page.innerText('#tab-futuras')).includes('Freela futuro'));
+// ─── PWA ──────────────────────────────────────────────────────────
+
+test('service worker lista todos os arquivos do app (para abrir offline)', () => {
+  const www = path.join(__dirname, '..', 'www');
+  const sw = fs.readFileSync(path.join(www, 'sw.js'), 'utf8');
+  const lista = [...sw.matchAll(/^\s*'([^']+)',$/gm)].map(m => m[1]).filter(f => f !== './');
+  const todos = [];
+  (function andar(dir) {
+    for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, f.name);
+      if (f.isDirectory()) andar(p);
+      else todos.push(path.relative(www, p).split(path.sep).join('/'));
+    }
+  })(www);
+  const precisa = todos.filter(f => f !== 'sw.js' && !f.endsWith('.txt'));
+  assert.deepEqual(precisa.filter(f => !lista.includes(f)), [], 'arquivos faltando na lista ARQUIVOS do sw.js');
+  assert.deepEqual(lista.filter(f => !todos.includes(f)), [], 'arquivos na lista do sw.js que não existem');
 });

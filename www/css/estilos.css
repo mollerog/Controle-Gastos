@@ -1486,3 +1486,38 @@
 
     .recurring-item { padding: 0.75rem; }
   }
+
+/* ─── Tela de login ─────────────────────────────────────────────── */
+#loginScreen {
+  display: none; position: fixed; inset: 0; z-index: 10000;
+  background: var(--bg); overflow-y: auto;
+  align-items: center; justify-content: center; padding: 1.5rem;
+}
+#loginScreen.visible { display: flex; }
+.login-box {
+  width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 0.25rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.75rem 1.5rem;
+}
+#loginScreen.carregando .login-box { display: none; }
+.login-carregando { display: none; font-size: 0.7rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+#loginScreen.carregando .login-carregando { display: block; }
+.login-logo { font-family: 'Fraunces', serif; font-size: 2.2rem; font-weight: 900; color: var(--accent); text-align: center; }
+.login-titulo { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); text-align: center; margin-bottom: 1rem; }
+.login-msg { font-size: 0.65rem; line-height: 1.5; min-height: 0; }
+.login-msg:empty { display: none; }
+.login-msg.erro { color: var(--expense); }
+.login-msg.info { color: var(--muted); }
+.login-box .btn-add { margin-top: 0.5rem; }
+.login-box .btn-add:disabled { opacity: 0.5; cursor: wait; }
+.login-links { display: flex; justify-content: space-between; margin-top: 0.75rem; }
+.login-links button {
+  background: none; border: none; color: var(--accent); cursor: pointer;
+  font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 0.5px; padding: 0.25rem 0;
+}
+
+/* Indicador de sincronização no cabeçalho */
+#syncIndicator {
+  font-size: 0.6rem; letter-spacing: 1px; color: var(--muted);
+  border: 1px solid var(--border); border-radius: 20px; padding: 0.2rem 0.55rem; white-space: nowrap;
+}
+#syncIndicator.offline { color: var(--seasonal); border-color: rgba(255,183,77,0.4); }

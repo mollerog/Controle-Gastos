@@ -21,16 +21,46 @@ async function init() {
   await updateAll();
 }
 
-// Aguarda o Capacitor estar pronto (no APK) ou inicia direto (no browser)
-if (window.Capacitor && window.Capacitor.Plugins) {
-  // Ensure status bar doesn't overlay content
-  try {
-    const { StatusBar } = window.Capacitor.Plugins;
-    if (StatusBar) {
-      StatusBar.setOverlaysWebView({ overlay: false });
+// ─── Início: espera o login antes de abrir o app ──────────────────
+let _appIniciado = false;
+
+function iniciarComLogin() {
+  if (!window.Nuvem) {               // nuvem.mjs é módulo e carrega depois deste script
+    window.addEventListener('nuvem-carregada', iniciarComLogin, { once: true });
+    return;
+  }
+  Nuvem.aoMudarUsuario(async (user, erro) => {
+    if (_saindo) return;
+    if (!user) {
+      if (_appIniciado) { location.reload(); return; }   // saiu em outra aba
+      loginMostrar();
+      return;
     }
-  } catch(e) {}
-  document.addEventListener('deviceready', init);
-} else {
-  init();
+    if (_appIniciado) { location.reload(); return; }     // trocou de usuário em outra aba
+    if (erro) {
+      loginMostrar();
+      document.getElementById('loginErro').textContent =
+        'Não foi possível carregar seus dados. Verifique a conexão e tente de novo.';
+      return;
+    }
+    _appIniciado = true;
+    loginEsconder();
+    atualizarConta();
+    // Pede ao navegador para não apagar os dados locais (cache offline)
+    try { navigator.storage?.persist?.(); } catch (e) {}
+    await init();
+  });
 }
+
+// Biometria só existe no app nativo (APK)
+if (!window.Capacitor?.isNativePlatform?.()) {
+  document.getElementById('biometricBtn')?.remove();
+  document.getElementById('biometricLockBtn')?.remove();
+}
+
+// PWA: permite instalar e abrir offline
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker não registrado', e));
+}
+
+iniciarComLogin();

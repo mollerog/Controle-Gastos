@@ -1,0 +1,145 @@
+// Login (Firebase Auth) e sincronização dos dados (Firestore).
+// Expõe window.Nuvem para os demais scripts (que são scripts comuns, não módulos).
+//
+// Estrutura no Firestore (tudo dentro do usuário — as regras só liberam o próprio uid):
+//   usuarios/{uid}/meses/{AAAA-MM}   { txs: "<JSON das transações do mês>" }
+//   usuarios/{uid}/dados/{chave}     { valor: "<JSON>" }   (recorrentes, categorias…)
+// Transações ficam separadas por mês para nenhum documento passar de 1 MB e para
+// cada gravação enviar só o mês alterado (economiza a cota gratuita).
+import { initializeApp } from '../vendor/firebase/firebase-app.js';
+import {
+  getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword,
+  createUserWithEmailAndPassword, sendPasswordResetEmail, signOut,
+} from '../vendor/firebase/firebase-auth.js';
+import {
+  initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager,
+  collection, doc, getDocs, setDoc, deleteDoc, serverTimestamp, terminate, clearIndexedDbPersistence,
+} from '../vendor/firebase/firebase-firestore.js';
+
+const cfg = window.FIREBASE_CONFIG;
+const usandoEmulador = String(cfg.projectId).startsWith('demo-');
+const app = initializeApp(cfg);
+const auth = getAuth(app);
+const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+});
+if (usandoEmulador) {
+  const host = location.hostname || 'localhost';
+  connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
+  connectFirestoreEmulator(db, host, 8080);
+}
+
+// Chaves guardadas na nuvem (o resto — tema, PIN — fica só no aparelho)
+const CHAVE_TXS = 'financa_txs';
+const CHAVES_DADOS = ['financa_rec', 'financa_dismissed', 'financa_pag', 'financa_fut', 'financa_cats'];
+
+let uid = null;
+const cache = {};          // chave → string JSON (o que o app lê)
+let mesesEnviados = {};    // 'AAAA-MM' → string JSON já gravada (para enviar só o que mudou)
+let pendentes = 0;
+
+function avisarStatus() {
+  window.dispatchEvent(new CustomEvent('nuvem-status', { detail: { pendentes, online: navigator.onLine } }));
+}
+window.addEventListener('online', avisarStatus);
+window.addEventListener('offline', avisarStatus);
+
+// Gravação sem esperar o servidor: offline, o Firestore guarda e envia depois.
+function gravar(promessa) {
+  pendentes++; avisarStatus();
+  promessa.catch(e => {
+    console.error('Falha ao sincronizar', e);
+    window.dispatchEvent(new CustomEvent('nuvem-erro', { detail: e }));
+  }).finally(() => { pendentes--; avisarStatus(); });
+}
+
+function chaveMes(t) {
+  if (t.year !== undefined && t.month !== undefined) return `${t.year}-${String(t.month + 1).padStart(2, '0')}`;
+  if (t.date) return String(t.date).slice(0, 7);
+  return 'sem-data';
+}
+
+async function carregarTudo() {
+  const base = `usuarios/${uid}`;
+  const [meses, dados] = await Promise.all([
+    getDocs(collection(db, `${base}/meses`)),
+    getDocs(collection(db, `${base}/dados`)),
+  ]);
+  mesesEnviados = {};
+  let txs = [];
+  meses.forEach(d => {
+    const s = d.data().txs || '[]';
+    mesesEnviados[d.id] = s;
+    txs = txs.concat(JSON.parse(s));
+  });
+  cache[CHAVE_TXS] = JSON.stringify(txs);
+  for (const k of CHAVES_DADOS) cache[k] = null;
+  dados.forEach(d => { if (CHAVES_DADOS.includes(d.id)) cache[d.id] = d.data().valor; });
+}
+
+function salvarTxs(json) {
+  cache[CHAVE_TXS] = json;
+  const porMes = {};
+  for (const t of JSON.parse(json || '[]')) (porMes[chaveMes(t)] ||= []).push(t);
+  const novos = {};
+  for (const [mes, lista] of Object.entries(porMes)) novos[mes] = JSON.stringify(lista);
+  for (const [mes, s] of Object.entries(novos)) {
+    if (mesesEnviados[mes] !== s) {
+      gravar(setDoc(doc(db, `usuarios/${uid}/meses/${mes}`), { txs: s, atualizadoEm: serverTimestamp() }));
+    }
+  }
+  for (const mes of Object.keys(mesesEnviados)) {
+    if (!(mes in novos)) gravar(deleteDoc(doc(db, `usuarios/${uid}/meses/${mes}`)));
+  }
+  mesesEnviados = novos;
+}
+
+const MENSAGENS = {
+  'auth/invalid-email': 'E-mail inválido.',
+  'auth/missing-password': 'Informe a senha.',
+  'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+  'auth/email-already-in-use': 'Já existe uma conta com esse e-mail.',
+  'auth/invalid-credential': 'E-mail ou senha incorretos.',
+  'auth/wrong-password': 'E-mail ou senha incorretos.',
+  'auth/user-not-found': 'E-mail ou senha incorretos.',
+  'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
+  'auth/network-request-failed': 'Sem conexão com a internet.',
+};
+const traduzirErro = e => MENSAGENS[e?.code] || 'Não foi possível concluir. Tente novamente.';
+
+window.Nuvem = {
+  usandoEmulador,
+  chavesNaNuvem: [CHAVE_TXS, ...CHAVES_DADOS],
+  get email() { return auth.currentUser?.email || null; },
+  get pendentes() { return pendentes; },
+
+  // cb(usuario|null) — chamado ao abrir o app e a cada login/logout
+  aoMudarUsuario(cb) {
+    return onAuthStateChanged(auth, async user => {
+      uid = user ? user.uid : null;
+      let erro = null;
+      if (user) { try { await carregarTudo(); } catch (e) { erro = e; console.error(e); } }
+      cb(user, erro);
+    });
+  },
+  entrar: (email, senha) => signInWithEmailAndPassword(auth, email.trim(), senha),
+  cadastrar: (email, senha) => createUserWithEmailAndPassword(auth, email.trim(), senha),
+  recuperarSenha: email => sendPasswordResetEmail(auth, email.trim()),
+  traduzirErro,
+
+  async sair() {
+    await signOut(auth);
+    // Apaga a cópia local do Firestore (importante em computador compartilhado)
+    await terminate(db);
+    await clearIndexedDbPersistence(db).catch(() => {});
+  },
+
+  ler(chave) { return cache[chave] ?? null; },
+  salvar(chave, valor) {
+    if (!uid) throw new Error('Sem usuário logado');
+    if (chave === CHAVE_TXS) return salvarTxs(valor);
+    cache[chave] = valor;
+    gravar(setDoc(doc(db, `usuarios/${uid}/dados/${chave}`), { valor, atualizadoEm: serverTimestamp() }));
+  },
+};
+window.dispatchEvent(new Event('nuvem-carregada'));

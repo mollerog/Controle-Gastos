@@ -6,27 +6,21 @@ function esc(v) {
 }
 
 // ─── Storage Layer ────────────────────────────────────────────────
-// Usa @capacitor/preferences no APK, localStorage como fallback no browser
+// Dados financeiros (KEYS.txs, rec, cats…) → nuvem (Firestore, via js/nuvem.mjs),
+// já carregados na memória após o login. Preferências do aparelho (tema, PIN,
+// cópia de segurança) → localStorage.
+
+function naNuvem(key) {
+  return !!(window.Nuvem && window.Nuvem.chavesNaNuvem.includes(key));
+}
 
 async function storageGet(key) {
-  try {
-    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
-      const { Preferences } = window.Capacitor.Plugins;
-      const { value } = await Preferences.get({ key });
-      return value;
-    }
-  } catch(e) {}
+  if (naNuvem(key)) return window.Nuvem.ler(key);
   return localStorage.getItem(key);
 }
 
 async function storageSet(key, value) {
-  try {
-    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
-      const { Preferences } = window.Capacitor.Plugins;
-      await Preferences.set({ key, value });
-      return;
-    }
-  } catch(e) {}
+  if (naNuvem(key)) return window.Nuvem.salvar(key, value);
   localStorage.setItem(key, value);
 }
 

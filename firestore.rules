@@ -1,0 +1,36 @@
+rules_version = '2';
+
+// Regras de segurança do Firestore.
+// Cada usuário só lê e grava dentro de usuarios/{seu próprio uid}. Todo o resto é negado.
+// Testadas em tests/regras.test.js — rode `npm test` após qualquer mudança aqui.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /usuarios/{uid} {
+      function dono() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function textoValido(campo) {
+        return request.resource.data.keys().hasOnly([campo, 'atualizadoEm'])
+          && request.resource.data[campo] is string
+          && request.resource.data[campo].size() < 900000;   // documento tem limite de 1 MB
+      }
+
+      // Transações, um documento por mês: usuarios/{uid}/meses/2026-12
+      match /meses/{mes} {
+        allow read, delete: if dono();
+        allow create, update: if dono()
+          && (mes.matches('^[0-9]{4}-[0-9]{2}$') || mes == 'sem-data')
+          && textoValido('txs');
+      }
+
+      // Demais dados: recorrentes, categorias, pagamentos…
+      match /dados/{chave} {
+        allow read, delete: if dono();
+        allow create, update: if dono()
+          && chave in ['financa_rec', 'financa_dismissed', 'financa_pag', 'financa_fut', 'financa_cats']
+          && textoValido('valor');
+      }
+    }
+  }
+}

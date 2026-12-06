@@ -4,7 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Finança – Controle de Gastos</title>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,900;1,300&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/fontes/fontes.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e0e10">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="finança">
 <!-- Chart.js 4.4.1 local para funcionar offline (MIT, licença no cabeçalho do arquivo) -->
 <script src="vendor/chart.umd.min.js"></script>
 <!-- Capacitor core — carregado automaticamente no APK; ignorado no browser -->
@@ -20,6 +28,7 @@
   <h1>finança</h1>
   <span>controle de gastos</span>
   <div style="display:flex;align-items:center;gap:0.5rem;flex-shrink:0;align-self:center">
+    <div id="syncIndicator" title="Sincronização" style="display:none"></div>
     <div id="pendingAlertBtn" style="display:none;align-items:center;gap:0.3rem;background:rgba(224,64,251,0.12);border:1px solid rgba(224,64,251,0.35);border-radius:20px;padding:0.25rem 0.6rem;cursor:pointer" onclick="switchTab('recorrentes', document.querySelector('.tabs button:nth-child(3)'))">
       <span style="font-size:0.85rem">⚠️</span>
       <span id="pendingAlertCount" style="font-family:'DM Mono',monospace;font-size:0.65rem;font-weight:700;color:#e040fb;letter-spacing:0.5px">0</span>
@@ -660,6 +669,24 @@
         </div>
       </div>
 
+      <!-- Conta -->
+      <div>
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem">
+          <div style="width:4px;height:14px;background:var(--accent);border-radius:2px"></div>
+          <span style="font-size:0.6rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-family:'DM Mono',monospace">Conta</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.85rem;border-radius:12px;border:1px solid var(--border);background:var(--surface2)">
+          <div style="min-width:0">
+            <div id="contaEmail" style="font-family:'DM Mono',monospace;font-size:0.7rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</div>
+            <div id="contaSync" style="font-family:'DM Mono',monospace;font-size:0.58rem;color:var(--muted);margin-top:2px">Sincronizado</div>
+          </div>
+          <button onclick="sairDaConta()"
+            style="flex-shrink:0;padding:0.35rem 0.75rem;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'DM Mono',monospace;font-size:0.6rem;cursor:pointer">
+            Sair
+          </button>
+        </div>
+      </div>
+
       <!-- Segurança -->
       <div>
         <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem">
@@ -701,6 +728,35 @@
 
     </div>
   </div>
+</div>
+
+<!-- Tela de login -->
+<div id="loginScreen" class="visible">
+  <form id="loginForm" class="login-box" onsubmit="event.preventDefault(); loginEnviar()">
+    <div class="login-logo">finança</div>
+    <div id="loginTitulo" class="login-titulo">Entrar na sua conta</div>
+    <div class="form-group">
+      <label for="loginEmail">E-mail</label>
+      <input type="email" id="loginEmail" autocomplete="email" required>
+    </div>
+    <div class="form-group" id="loginSenhaGrupo">
+      <label for="loginSenha">Senha</label>
+      <input type="password" id="loginSenha" autocomplete="current-password" minlength="6">
+    </div>
+    <div class="form-group" id="loginSenha2Grupo" style="display:none">
+      <label for="loginSenha2">Repita a senha</label>
+      <input type="password" id="loginSenha2" autocomplete="new-password" minlength="6">
+    </div>
+    <div id="loginErro" class="login-msg erro" role="alert"></div>
+    <div id="loginInfo" class="login-msg info" role="status"></div>
+    <button type="submit" id="loginBotao" class="btn-add">Entrar</button>
+    <div class="login-links">
+      <button type="button" id="loginTrocaModo" onclick="loginModo(loginModoAtual === 'entrar' ? 'cadastrar' : 'entrar')">Criar conta</button>
+      <button type="button" id="loginEsqueci" onclick="loginModo('recuperar')">Esqueci a senha</button>
+    </div>
+    <div id="loginAvisoEmulador" class="login-msg info" style="display:none">Modo de desenvolvimento: usando emuladores locais do Firebase.</div>
+  </form>
+  <div id="loginCarregando" class="login-carregando">Carregando…</div>
 </div>
 
 <!-- PIN Lock Screen -->
@@ -873,6 +929,7 @@
   </div>
 </div>
 
+<script src="js/firebase-config.js"></script>
 <script src="js/estado.js"></script>
 <script src="js/armazenamento.js"></script>
 <script src="js/configuracoes.js"></script>
@@ -881,6 +938,8 @@
 <script src="js/listas.js"></script>
 <script src="js/painel.js"></script>
 <script src="js/pin.js"></script>
+<script src="js/conta.js"></script>
 <script src="js/inicio.js"></script>
+<script type="module" src="js/nuvem.mjs"></script>
 </body>
 </html>
