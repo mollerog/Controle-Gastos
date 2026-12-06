@@ -4919,8 +4919,8 @@ function updateComparativo() {
 function updateProjecao() {
   const m = currentDate.getMonth(), y = currentDate.getFullYear();
 
-  // Already launched this month
-  const txs = getMonthTransactions().filter(t => !t.inactive);
+  // Already launched this month (exclui recorrentes virtuais: essas entram em "pendentes" abaixo)
+  const txs = getMonthTransactions().filter(t => !t.inactive && !t.isVirtual);
   const realInc = txs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
   const realExp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
 
@@ -5297,10 +5297,53 @@ function updatePinDots() {
   });
 }
 
-function processPinInput() {
+// PIN guardado como hash PBKDF2-SHA256 com salt aleatório (nunca em texto puro)
+const PIN_ITERATIONS = 150000;
+
+function _bufToHex(buf) {
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function _hexToBuf(hex) {
+  return new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16)));
+}
+
+async function hashPin(pin, saltHex) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: _hexToBuf(saltHex), iterations: PIN_ITERATIONS, hash: 'SHA-256' }, key, 256);
+  return _bufToHex(bits);
+}
+
+async function storePin(pin) {
+  const saltHex = _bufToHex(crypto.getRandomValues(new Uint8Array(16)));
+  const hash = await hashPin(pin, saltHex);
+  localStorage.setItem('financa_pin_salt', saltHex);
+  localStorage.setItem('financa_pin_hash', hash);
+  localStorage.removeItem('financa_pin'); // remove PIN antigo em texto puro, se existir
+}
+
+async function verifyPin(pin) {
+  const saltHex = localStorage.getItem('financa_pin_salt');
+  const hash = localStorage.getItem('financa_pin_hash');
+  if (saltHex && hash) return (await hashPin(pin, saltHex)) === hash;
+  // Migração: versões antigas guardavam o PIN em texto puro
+  const legacy = localStorage.getItem('financa_pin');
+  if (legacy !== null && pin === legacy) {
+    await storePin(pin);
+    return true;
+  }
+  return false;
+}
+
+function clearStoredPin() {
+  localStorage.removeItem('financa_pin');
+  localStorage.removeItem('financa_pin_hash');
+  localStorage.removeItem('financa_pin_salt');
+}
+
+async function processPinInput() {
   if (_pinMode === 'unlock') {
-    const stored = localStorage.getItem('financa_pin');
-    if (_pinBuffer === stored) {
+    if (await verifyPin(_pinBuffer)) {
       hidePinLock();
     } else {
       document.getElementById('pinError').textContent = 'PIN incorreto';
@@ -5318,7 +5361,15 @@ function processPinInput() {
     document.getElementById('pinLockTitle').textContent = 'Confirme seu PIN';
   } else if (_pinMode === 'confirm') {
     if (_pinBuffer === _pinTemp) {
-      localStorage.setItem('financa_pin', _pinBuffer);
+      try {
+        await storePin(_pinBuffer);
+      } catch (e) {
+        document.getElementById('pinError').textContent = 'Não foi possível salvar o PIN neste dispositivo';
+        _pinBuffer = ''; _pinTemp = '';
+        _pinMode = 'set';
+        updatePinDots();
+        return;
+      }
       localStorage.setItem('financa_pin_enabled', '1');
       hidePinLock();
       updatePinSettingsUI();
@@ -5339,7 +5390,7 @@ function togglePinSetting() {
   if (enabled) {
     if (confirm('Desativar bloqueio por PIN?')) {
       localStorage.removeItem('financa_pin_enabled');
-      localStorage.removeItem('financa_pin');
+      clearStoredPin();
       localStorage.removeItem('financa_bio_enabled');
       updatePinSettingsUI();
     }
