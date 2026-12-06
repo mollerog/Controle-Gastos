@@ -2091,6 +2091,10 @@
             <span style="font-size:1rem">📂</span> Importar backup
             <input type="file" accept=".json" onchange="importBackup(event)" style="display:none">
           </label>
+          <button id="undoRestoreBtn" onclick="undoLastRestore()"
+            style="display:none;padding:0.85rem;border-radius:12px;border:1px solid rgba(255,183,77,0.35);background:rgba(255,183,77,0.08);color:var(--seasonal);font-family:'DM Mono',monospace;font-size:0.65rem;cursor:pointer;letter-spacing:0.5px;align-items:center;justify-content:center;gap:0.5rem;text-align:center">
+            <span style="font-size:1rem">↩️</span> <span id="undoRestoreLabel">Desfazer</span>
+          </button>
           <div id="backupStatus" style="display:none;font-family:'DM Mono',monospace;font-size:0.65rem;text-align:center;padding:0.4rem;border-radius:8px"></div>
         </div>
         <p style="font-family:'DM Mono',monospace;font-size:0.58rem;color:var(--muted);margin-top:0.5rem;line-height:1.5;letter-spacing:0.3px">O backup exporta todas as transações, recorrências, categorias e configurações. Use para transferir dados entre dispositivos.</p>
@@ -2417,6 +2421,12 @@ let futurasConf = {}; // { transactionId: true } — entradas futuras confirmada
 let customCategories = { income: [], expense: [] }; // categorias personalizadas
 let donutChart, barChart, incomeDonutChart;
 
+// ─── Segurança: escapa texto do usuário antes de inserir como HTML ─
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, ch => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
 // ─── Storage Layer ────────────────────────────────────────────────
 // Usa @capacitor/preferences no APK, localStorage como fallback no browser
 
@@ -2519,6 +2529,7 @@ function toggleTheme() {
 }
 
 function openSettings() {
+  refreshUndoRestoreUI();
   document.getElementById('settingsModal').style.display = 'flex';
   document.getElementById('settingsBtnDark').classList.toggle('active-setting', currentTheme === 'dark');
   document.getElementById('settingsBtnLight').classList.toggle('active-setting', currentTheme === 'light');
@@ -2591,7 +2602,13 @@ function setThemeFromSettings(theme) {
 }
 
 async function resetAllData() {
-  if (!confirm('Tem certeza? Isso vai apagar TODAS as transações, recorrências e categorias. Esta ação não pode ser desfeita.')) return;
+  if (!confirm('Tem certeza? Isso vai apagar TODAS as transações, recorrências e categorias.\n\nUma cópia de segurança fica guardada em Configurações → Backup, caso precise desfazer.')) return;
+  try {
+    await createSafetyBackup('reset');
+  } catch (e) {
+    alert('Não foi possível guardar a cópia de segurança. Nada foi apagado.');
+    return;
+  }
   transactions     = [];
   recurrents       = [];
   dismissedBanners = [];
@@ -2747,10 +2764,10 @@ function exportPDF() {
 
   const rows = txs.map(t => {
     const date = t.date || (t.year + '-' + String(t.month+1).padStart(2,'0') + '-01');
-    const note = t.note ? '<br><small style="color:#888">' + t.note + '</small>' : '';
+    const note = t.note ? '<br><small style="color:#888">' + esc(t.note) + '</small>' : '';
     const color = t.type === 'income' ? '#2e7d32' : '#c62828';
     const sign  = t.type === 'income' ? '+' : '-';
-    return '<tr><td>' + date + '</td><td>' + t.desc + note + '</td><td>' + t.category + '</td>'
+    return '<tr><td>' + date + '</td><td>' + esc(t.desc) + note + '</td><td>' + esc(t.category) + '</td>'
          + '<td style="color:' + color + ';font-weight:600">' + sign + ' ' + fmtR(t.amount) + '</td></tr>';
   }).join('');
 
@@ -2789,8 +2806,8 @@ function exportPDF() {
 }
 
 // ─── BACKUP COMPLETO ─────────────────────────────────────────────────────────
-function exportBackup() {
-  const backup = {
+function buildBackupObject() {
+  return {
     version: 1,
     exportedAt: new Date().toISOString(),
     transactions,
@@ -2801,6 +2818,65 @@ function exportBackup() {
     dismissedBanners,
     theme: document.body.classList.contains('light') ? 'light' : 'dark'
   };
+}
+
+async function applyBackupData(data) {
+  transactions       = data.transactions       || [];
+  recurrents         = data.recurrents         || [];
+  customCategories   = data.customCategories   || { income: [], expense: [] };
+  pagamentos         = data.pagamentos         || {};
+  futurasConf        = data.futurasConf        || {};
+  dismissedBanners   = data.dismissedBanners   || [];
+  await Promise.all([
+    storageSet('financa_txs',       JSON.stringify(transactions)),
+    storageSet('financa_rec',       JSON.stringify(recurrents)),
+    storageSet('financa_cats',      JSON.stringify(customCategories)),
+    storageSet('financa_pag',       JSON.stringify(pagamentos)),
+    storageSet('financa_fut',       JSON.stringify(futurasConf)),
+    storageSet('financa_dismissed', JSON.stringify(dismissedBanners)),
+  ]);
+  if (data.theme) applyTheme(data.theme);
+}
+
+// Cópia de segurança automática antes de ações que substituem/apagam tudo
+const SAFETY_KEY = 'financa_safety_backup';
+
+async function createSafetyBackup(reason) {
+  const snap = buildBackupObject();
+  snap.safetyReason = reason;
+  await storageSet(SAFETY_KEY, JSON.stringify(snap)); // se falhar, lança erro e a ação é cancelada
+}
+
+async function getSafetyBackup() {
+  try { return JSON.parse(await storageGet(SAFETY_KEY) || 'null'); } catch { return null; }
+}
+
+async function refreshUndoRestoreUI() {
+  const btn = document.getElementById('undoRestoreBtn');
+  if (!btn) return;
+  const snap = await getSafetyBackup();
+  if (!snap) { btn.style.display = 'none'; return; }
+  const when = new Date(snap.exportedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  const motivo = snap.safetyReason === 'reset' ? 'antes de apagar tudo' : 'antes da última restauração';
+  document.getElementById('undoRestoreLabel').textContent = `Desfazer: voltar aos dados de ${when} (${motivo})`;
+  btn.style.display = 'flex';
+}
+
+async function undoLastRestore() {
+  const snap = await getSafetyBackup();
+  if (!snap) return;
+  const n = (snap.transactions || []).length;
+  const when = new Date(snap.exportedAt).toLocaleString('pt-BR');
+  if (!confirm(`Voltar aos dados de ${when}?\n\n• ${n} transações\n\nOs dados atuais serão substituídos.`)) return;
+  await applyBackupData(snap);
+  await storageSet(SAFETY_KEY, 'null');
+  await updateAll();
+  await refreshUndoRestoreUI();
+  showBackupStatus(`✓ Dados anteriores recuperados (${n} transações).`, true);
+}
+
+function exportBackup() {
+  const backup = buildBackupObject();
   const json = JSON.stringify(backup, null, 2);
   const date = new Date().toISOString().slice(0, 10);
   const filename = `financa_backup_${date}.json`;
@@ -2836,29 +2912,18 @@ async function importBackup(event) {
       );
       if (!ok) return;
 
-      // Restore all data
-      transactions       = data.transactions       || [];
-      recurrents         = data.recurrents         || [];
-      customCategories   = data.customCategories   || { income: [], expense: [] };
-      pagamentos         = data.pagamentos         || {};
-      futurasConf        = data.futurasConf        || {};
-      dismissedBanners   = data.dismissedBanners   || [];
-
-      // Persist everything
-      await storageSet('financa_txs',  JSON.stringify(transactions));
-      await storageSet('financa_recs', JSON.stringify(recurrents));
-      await storageSet('financa_cats', JSON.stringify(customCategories));
-      await storageSet('financa_pag',  JSON.stringify(pagamentos));
-      await storageSet('financa_fut',  JSON.stringify(futurasConf));
-      await storageSet('financa_dismissed', JSON.stringify(dismissedBanners));
-
-      if (data.theme) {
-        document.body.classList.toggle('light', data.theme === 'light');
-        await storageSet('financa_theme', data.theme);
+      // Guarda os dados atuais antes de substituir (permite desfazer)
+      try {
+        await createSafetyBackup('restore');
+      } catch (e) {
+        showBackupStatus('✗ Sem espaço para guardar cópia de segurança. Restauração cancelada.', false);
+        return;
       }
 
+      await applyBackupData(data);
       await updateAll();
-      showBackupStatus(`✓ ${count} transações e ${recCount} recorrências restauradas!`, true);
+      await refreshUndoRestoreUI();
+      showBackupStatus(`✓ ${count} transações e ${recCount} recorrências restauradas! Dá para desfazer abaixo.`, true);
 
     } catch (err) {
       showBackupStatus('✗ Erro ao ler o arquivo. Verifique se é um backup válido.', false);
@@ -2930,11 +2995,15 @@ function populateCategorySelect() {
     const div = document.createElement('div');
     div.className = 'custom-select-option' + (i === 0 ? ' selected' : '');
     const isCustom = customCategories[currentType].some(cc => cc.name === c.name);
-    div.innerHTML = '<span>' + c.icon + '</span><span style="flex:1">' + c.name + '</span>'
+    div.innerHTML = '<span>' + esc(c.icon) + '</span><span style="flex:1">' + esc(c.name) + '</span>'
       + (isCustom
-        ? '<span class="cat-delete-btn" style="margin-right:2px;opacity:0.5;font-size:0.8rem" onclick="editCustomCategory(event,\'' + c.name + '\')">✎</span>'
-        + '<span class="cat-delete-btn" onclick="deleteCustomCategory(event,\'' + c.name + '\')">✕</span>'
+        ? '<span class="cat-delete-btn cat-edit-act" style="margin-right:2px;opacity:0.5;font-size:0.8rem">✎</span>'
+        + '<span class="cat-delete-btn cat-del-act">✕</span>'
         : '');
+    if (isCustom) {
+      div.querySelector('.cat-edit-act').onclick = (e) => editCustomCategory(e, c.name);
+      div.querySelector('.cat-del-act').onclick  = (e) => deleteCustomCategory(e, c.name);
+    }
     div.onclick = (e) => { if (!e.target.classList.contains('cat-delete-btn')) selectCategory(c.name, c.icon, div); };
     dropdown.appendChild(div);
   });
@@ -3200,7 +3269,7 @@ function setDupType(type) {
     : [...(customCategories.expense || []), ...CATEGORIES.expense];
   const sel = document.getElementById('dupCategory');
   const prev = sel.value;
-  sel.innerHTML = cats.map(c => `<option value="${c.name}">${c.icon} ${c.name}</option>`).join('');
+  sel.innerHTML = cats.map(c => `<option value="${esc(c.name)}">${esc(c.icon)} ${esc(c.name)}</option>`).join('');
   if (cats.find(c => c.name === prev)) sel.value = prev;
 }
 
@@ -3777,15 +3846,15 @@ function renderTransactions() {
 
     return `
       <div class="transaction-item" style="${t.inactive ? 'opacity:0.5;' : ''}">
-        <div class="cat-icon">${cat.icon}</div>
+        <div class="cat-icon">${esc(cat.icon)}</div>
         <div class="transaction-info">
           <div class="transaction-desc">
-            <span class="transaction-desc-name" style="${t.inactive ? 'text-decoration:line-through;color:var(--muted)' : ''}">${t.desc}</span>${(futBadge || pagoBadge || recebidoBadge) ? `<div class="transaction-desc-badges">${futBadge}${pagoBadge}${recebidoBadge}</div>` : ''}
+            <span class="transaction-desc-name" style="${t.inactive ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(t.desc)}</span>${(futBadge || pagoBadge || recebidoBadge) ? `<div class="transaction-desc-badges">${futBadge}${pagoBadge}${recebidoBadge}</div>` : ''}
           </div>
-          <div class="transaction-meta">${t.category}</div>
+          <div class="transaction-meta">${esc(t.category)}</div>
           <div class="transaction-meta">${dateStr}</div>
           <div style="display:flex;gap:4px;flex-wrap:nowrap;margin-top:4px;overflow:visible;position:relative;z-index:1">${recTag}${valTag}${inactiveTag}</div>
-          ${t.note ? `<div class="transaction-note">📝 ${t.note}</div>` : ''}
+          ${t.note ? `<div class="transaction-note">📝 ${esc(t.note)}</div>` : ''}
         </div>
         <div class="transaction-right">
           <div class="transaction-amount ${t.inactive ? '' : t.type}">${amtDisplay}</div>
@@ -3970,10 +4039,10 @@ function renderRecurrents() {
     return `
       <div class="conta-item" style="flex-direction:column;align-items:stretch;${pendingStyle}">
         <div style="display:flex;align-items:center;gap:0.75rem">
-          <div class="cat-icon" style="width:36px;height:36px;font-size:1.1rem;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--surface2);border-radius:8px;border:1px solid var(--border)">${cat.icon}</div>
+          <div class="cat-icon" style="width:36px;height:36px;font-size:1.1rem;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--surface2);border-radius:8px;border:1px solid var(--border)">${esc(cat.icon)}</div>
           <div class="conta-info">
-            <div class="conta-desc">${r.desc}</div>
-            <div class="conta-meta">${r.category} · Dia ${r.day || 1}</div>
+            <div class="conta-desc">${esc(r.desc)}</div>
+            <div class="conta-meta">${esc(r.category)} · Dia ${r.day || 1}</div>
             <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${recTag}${valTag}</div>
           </div>
           <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.4rem;flex-shrink:0">
@@ -4064,10 +4133,10 @@ function renderRecurrents() {
       return `
         <div class="recurring-item" style="flex-direction:column;align-items:stretch;gap:0.5rem">
           <div style="display:flex;align-items:center;gap:0.75rem">
-            <div class="cat-icon">${cat.icon}</div>
+            <div class="cat-icon">${esc(cat.icon)}</div>
             <div style="flex:1">
-              <div class="ri-desc">${descBase}</div>
-              <div class="ri-meta">${first.category} · ${fmt(currentParcelAmt)}/parcela · ${fmt(totalAmt)} total</div>
+              <div class="ri-desc">${esc(descBase)}</div>
+              <div class="ri-meta">${esc(first.category)} · ${fmt(currentParcelAmt)}/parcela · ${fmt(totalAmt)} total</div>
             </div>
             <div style="text-align:right">
               <div style="font-family:'Fraunces',serif;font-size:1rem;font-weight:600;color:${color}">${paid}/${total}</div>
@@ -4337,7 +4406,7 @@ async function saveEdit() {
       window._pendingEditData = { desc, amount, date, category, note, newRec, newVt };
       const parcelInfo = t.parcel && t.totalParcels ? `Parcela ${t.parcel}/${t.totalParcels}` : 'Parcela';
       document.getElementById('installmentScopeDesc').textContent =
-        `"${t.desc}" — ${parcelInfo}. Aplicar novo valor de ${fmt(amount)} em:`;
+        `"${esc(t.desc)}" — ${parcelInfo}. Aplicar novo valor de ${fmt(amount)} em:`;
       document.getElementById('installmentScopeModal').style.display = 'flex';
       return;
     }
@@ -4630,7 +4699,7 @@ function updateDonut() {
     legend.innerHTML = labels.map((name, i) =>
       `<div class="legend-item">
         <div class="legend-dot" style="background:${COLORS[i % COLORS.length]}"></div>
-        <span>${name}</span>
+        <span>${esc(name)}</span>
       </div>`
     ).join('');
   } else {
@@ -4683,7 +4752,7 @@ function updateIncomeDonut() {
       const pct = total > 0 ? Math.round(val/total*100) : 0;
       const div = document.createElement('div');
       div.className = 'legend-item';
-      div.innerHTML = `<span class="legend-dot" style="background:${INCOME_COLORS[i % INCOME_COLORS.length]}"></span><span class="legend-label">${cat}</span><span class="legend-pct">${pct}%</span>`;
+      div.innerHTML = `<span class="legend-dot" style="background:${INCOME_COLORS[i % INCOME_COLORS.length]}"></span><span class="legend-label">${esc(cat)}</span><span class="legend-pct">${pct}%</span>`;
       legend.appendChild(div);
     });
 }
@@ -4715,7 +4784,7 @@ function updateRanking() {
       <div style="display:flex;flex-direction:column;gap:4px">
         <div style="display:flex;align-items:center;gap:0.5rem">
           <span style="font-size:0.9rem;width:20px;text-align:center;flex-shrink:0">${medal}</span>
-          <span style="font-size:0.75rem;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cat.icon} ${t.desc}</span>
+          <span style="font-size:0.75rem;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(cat.icon)} ${esc(t.desc)}</span>
           <span style="font-family:'Fraunces',serif;font-size:0.85rem;font-weight:600;color:var(--expense);flex-shrink:0">${fmt(t.amount)}</span>
         </div>
         <div style="height:3px;background:var(--surface2);border-radius:2px;margin-left:28px">
@@ -4743,7 +4812,7 @@ function updateCategoryBreakdown() {
   if (!sorted.length) { el.innerHTML = '<div class="empty-state" style="padding:1rem 0">Sem despesas neste mês</div>'; return; }
   el.innerHTML = sorted.map(([name, val], i) => `
     <div class="cat-row">
-      <span class="cat-name">${name}</span>
+      <span class="cat-name">${esc(name)}</span>
       <div class="cat-bar-wrap"><div class="cat-bar" style="width:${(val/total*100).toFixed(1)}%;background:${COLORS[i%COLORS.length]}"></div></div>
       <span class="cat-val">${fmt(val)}</span>
     </div>
@@ -4924,7 +4993,7 @@ function updateComparativo() {
     const arrow = diff === 0 ? '─' : (up ? '▲' : '▼');
     return `
       <div style="display:flex;align-items:center;gap:0.5rem">
-        <span style="flex:1;font-family:'DM Mono',monospace;font-size:${r.isCat ? '0.62' : '0.68'}rem;color:${r.isCat ? 'var(--muted)' : 'var(--text)'};${r.isCat ? 'padding-left:0.5rem' : ''}">${r.label}</span>
+        <span style="flex:1;font-family:'DM Mono',monospace;font-size:${r.isCat ? '0.62' : '0.68'}rem;color:${r.isCat ? 'var(--muted)' : 'var(--text)'};${r.isCat ? 'padding-left:0.5rem' : ''}">${esc(r.label)}</span>
         <span style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted)">${fmt(r.cur)}</span>
         <span style="font-family:'DM Mono',monospace;font-size:0.62rem;color:${color};min-width:52px;text-align:right">${arrow} ${Math.abs(pct)}%</span>
       </div>`;
@@ -4972,7 +5041,7 @@ function updateProjecao() {
 
   document.getElementById('projecaoList').innerHTML = rows.map(r => `
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <span style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted)">${r.label}</span>
+      <span style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted)">${esc(r.label)}</span>
       <span style="font-family:'DM Mono',monospace;font-size:0.7rem;color:${r.color};font-weight:600">${fmt(r.value)}</span>
     </div>`).join('');
 
@@ -5114,10 +5183,10 @@ function renderFuturas() {
     return `
       <div class="conta-item ${confirmada ? 'paga' : ''}" style="${t.overdue && !confirmada ? 'border-left:2px solid #ffaa00;padding-left:0.5rem' : ''}">
         <button class="conta-check" onclick="toggleFutura('${t.id}')" ${isVariablePending ? 'disabled style="opacity:0.3"' : ''}>${confirmada ? '✓' : ''}</button>
-        <div class="conta-cat-icon">${cat.icon}</div>
+        <div class="conta-cat-icon">${esc(cat.icon)}</div>
         <div class="conta-info">
-          <div class="conta-desc">${t.desc}${t.isVirtual ? ' <span style="font-size:0.6rem;color:var(--muted)">⚡</span>' : ''}</div>
-          <div class="conta-meta">${t.category} · Dia ${new Date(t.date + 'T12:00:00').getDate().toString().padStart(2,'0')}</div>
+          <div class="conta-desc">${esc(t.desc)}${t.isVirtual ? ' <span style="font-size:0.6rem;color:var(--muted)">⚡</span>' : ''}</div>
+          <div class="conta-meta">${esc(t.category)} · Dia ${new Date(t.date + 'T12:00:00').getDate().toString().padStart(2,'0')}</div>
           ${overdueTag ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${overdueTag}</div>` : ''}
           ${recTags(t)}
         </div>
@@ -5192,10 +5261,10 @@ function renderContas() {
     return `
       <div class="conta-item ${paga ? 'paga' : ''}" id="conta-${t.id}">
         <button class="conta-check" onclick="togglePaga('${t.id}')" ${isVariablePending ? 'disabled style="opacity:0.3"' : ''}>${paga ? '✓' : ''}</button>
-        <div class="conta-cat-icon">${cat.icon}</div>
+        <div class="conta-cat-icon">${esc(cat.icon)}</div>
         <div class="conta-info">
-          <div class="conta-desc">${t.desc}${t.isVirtual ? ' <span style="font-size:0.6rem;color:var(--muted)">⚡</span>' : ''}</div>
-          <div class="conta-meta">${t.category} · Dia ${new Date(t.date + 'T12:00:00').getDate().toString().padStart(2,'0')}</div>
+          <div class="conta-desc">${esc(t.desc)}${t.isVirtual ? ' <span style="font-size:0.6rem;color:var(--muted)">⚡</span>' : ''}</div>
+          <div class="conta-meta">${esc(t.category)} · Dia ${new Date(t.date + 'T12:00:00').getDate().toString().padStart(2,'0')}</div>
           ${recTags(t)}
         </div>
         <div class="conta-right">
@@ -5517,12 +5586,6 @@ async function init() {
       document.body.style.paddingTop = (hh + tabs.offsetHeight) + 'px';
     }
   });
-  // ── Limpeza única de dados para reset de testes ──
-  const RESET_FLAG = 'financa_reset_v2';
-  if (!localStorage.getItem(RESET_FLAG)) {
-    ['financa_txs','financa_rec','financa_dismissed','financa_pag','financa_fut','financa_cats'].forEach(k => localStorage.removeItem(k));
-    localStorage.setItem(RESET_FLAG, '1');
-  }
   await loadData();
   await initPinLock();
   applyTheme(currentTheme);
