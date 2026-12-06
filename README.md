@@ -28,6 +28,19 @@ Aplicativo mobile de controle financeiro pessoal — HTML, CSS e JavaScript puro
 
 Abra o arquivo `www/index.html` diretamente no navegador.
 
+## 🧪 Testes automáticos
+
+Os testes abrem o app num navegador invisível e usam ele de verdade (lançar, exportar, PIN, backup…).
+Rode **antes de gerar um APK novo**.
+
+```bash
+npm install
+npx playwright install chromium   # só na primeira vez
+npm test
+```
+
+Ficam em `tests/app.test.js`. Ao corrigir um bug, vale acrescentar um teste que o reproduza.
+
 ## 📦 Como gerar o APK
 
 Pré-requisitos: [Node.js](https://nodejs.org/) 22+ e [Android Studio](https://developer.android.com/studio).
@@ -92,6 +105,8 @@ controle-gastos/
 │       ├── painel.js          # Painel inicial, gráficos, projeção, A Pagar/Receber
 │       ├── pin.js             # PIN e biometria
 │       └── inicio.js          # Inicialização (sempre por último)
+├── tests/                   # Testes automáticos (npm test)
+├── package.json             # Só para os testes — o app não precisa de build
 ├── PENDENCIAS.md
 └── README.md
 ```

@@ -13,6 +13,7 @@
   - Se for adicionar o plugin no futuro, é preciso antes criar uma migração que copie os dados
     do `localStorage` para o Preferences.
 
+- [ ] Rodar `npm test` (ver README) — tudo deve passar.
 - [ ] Instalar a versão nova no próprio celular e conferir se os dados continuam lá antes de distribuir.
 - [ ] Testar no celular: criar PIN, desbloquear, biometria.
 
