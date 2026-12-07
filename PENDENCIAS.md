@@ -15,6 +15,7 @@
 Caminho já disponível no app: no APK, **Exportar backup completo** → no app web, criar conta →
 **Importar backup**. Os dados vão para a nuvem da conta.
 
+- [x] Migração testada com o backup real do APK (255 lançamentos) — exportar do APK funciona e a importação vai inteira para a nuvem.
 - [ ] Planejar como orientar os usuários (e o que fazer se algo der errado).
 - [ ] Ver se vale uma tela de "importar dados do aparelho" mais guiada.
 
