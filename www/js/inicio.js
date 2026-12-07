@@ -23,6 +23,7 @@ async function init() {
 
 // ─── Início: espera o login antes de abrir o app ──────────────────
 let _appIniciado = false;
+let _erroAoCarregar = '';
 
 function iniciarComLogin() {
   if (!window.Nuvem) {               // nuvem.mjs é módulo e carrega depois deste script
@@ -34,13 +35,14 @@ function iniciarComLogin() {
     if (!user) {
       if (_appIniciado) { location.reload(); return; }   // saiu em outra aba
       loginMostrar();
+      if (_erroAoCarregar) { document.getElementById('loginErro').textContent = _erroAoCarregar; _erroAoCarregar = ''; }
       return;
     }
     if (_appIniciado) { location.reload(); return; }     // trocou de usuário em outra aba
     if (erro) {
-      loginMostrar();
-      document.getElementById('loginErro').textContent =
-        'Não foi possível carregar seus dados. Verifique a conexão e tente de novo.';
+      // Volta ao estado "sem login" para poder tentar de novo (a mensagem aparece na tela de login)
+      _erroAoCarregar = 'Não foi possível carregar seus dados. Verifique a internet, feche outras janelas do app e tente de novo.';
+      await Nuvem.sair().catch(() => { loginMostrar(); });
       return;
     }
     _appIniciado = true;

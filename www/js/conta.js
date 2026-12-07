@@ -11,8 +11,9 @@ function loginMostrar() {
   loginModo(loginModoAtual);
 }
 
-function loginCarregando() {
+function loginCarregando(texto = 'Carregando…') {
   const tela = document.getElementById('loginScreen');
+  document.getElementById('loginCarregando').textContent = texto;
   tela.classList.add('visible', 'carregando');
 }
 
@@ -54,7 +55,8 @@ async function loginEnviar() {
   try {
     if (loginModoAtual === 'recuperar') {
       await Nuvem.recuperarSenha(email);
-      infoEl.textContent = 'Se existir uma conta com esse e-mail, você vai receber um link para criar uma nova senha.';
+      await recuperacaoEnviada(email);
+      return;
     } else if (loginModoAtual === 'cadastrar') {
       loginCarregando();
       await Nuvem.cadastrar(email, senha);   // o app abre sozinho em aoMudarUsuario
@@ -66,27 +68,60 @@ async function loginEnviar() {
     loginMostrar();
     // Não revela se o e-mail existe ao recuperar senha
     if (loginModoAtual === 'recuperar' && e?.code === 'auth/user-not-found') {
-      infoEl.textContent = 'Se existir uma conta com esse e-mail, você vai receber um link para criar uma nova senha.';
+      await recuperacaoEnviada(email);
+      return;
     } else {
       erroEl.textContent = Nuvem.traduzirErro(e);
     }
   } finally {
-    botao.disabled = false;
+    if (!_esperaRecuperacao) botao.disabled = false;
   }
+}
+
+// Depois de pedir o link: avisa claramente, volta para "Entrar" (a senha atual continua valendo)
+// e impede reenviar por 60 s.
+let _esperaRecuperacao = null;
+async function recuperacaoEnviada(email) {
+  await avisar(
+    `Se existir uma conta com ${email.trim()}, enviamos um link para criar uma nova senha. ` +
+    'Confira também a caixa de spam. Se você lembrar da senha, pode continuar entrando com ela normalmente.',
+    { titulo: 'E-mail enviado', icone: '📧' });
+  loginModo('entrar');
+  document.getElementById('loginInfo').textContent = 'Link de recuperação enviado. Entre com a nova senha depois de redefinir — ou com a atual, se não redefinir.';
+  const link = document.getElementById('loginEsqueci');
+  let resta = 60;
+  link.disabled = true;
+  clearInterval(_esperaRecuperacao);
+  const tick = () => {
+    if (resta <= 0) {
+      clearInterval(_esperaRecuperacao); _esperaRecuperacao = null;
+      link.disabled = false; link.textContent = 'Esqueci a senha';
+      return;
+    }
+    link.textContent = `Reenviar em ${resta--}s`;
+  };
+  tick(); _esperaRecuperacao = setInterval(tick, 1000);
+  document.getElementById('loginBotao').disabled = false;
 }
 
 async function sairDaConta() {
   const pend = Nuvem.pendentes;
   const aviso = pend > 0
     ? `Há ${pend} alteração(ões) ainda não enviadas para a nuvem (sem internet?). Se sair agora, elas serão perdidas.`
-    : 'Seus dados continuam salvos na nuvem. Neste aparelho, a cópia local e o PIN serão apagados.';
+    : 'Seus dados continuam salvos na nuvem. O PIN deste aparelho será apagado.';
   if (!(await confirmar(aviso, { titulo: 'Sair da conta?', icone: '👋', confirmar: 'Sair', perigo: pend > 0 }))) return;
   _saindo = true;
   // Dados deste aparelho ligados à pessoa: PIN, biometria e cópia de segurança local
   [KEYS.pinLegacy, KEYS.pinHash, KEYS.pinSalt, KEYS.pinEnabled, KEYS.bioEnabled, KEYS.bioCredId, KEYS.safety]
     .forEach(k => localStorage.removeItem(k));
-  await Nuvem.sair();
-  location.reload();
+  loginCarregando('Saindo…');
+  try {
+    await Nuvem.sair();
+  } catch (e) {
+    console.error('Erro ao sair', e);
+  } finally {
+    location.reload();   // sempre volta para a tela inicial, mesmo se algo falhar
+  }
 }
 
 function atualizarConta() {

@@ -1506,7 +1506,8 @@
 .login-msg { font-size: 0.65rem; line-height: 1.5; min-height: 0; }
 .login-msg:empty { display: none; }
 .login-msg.erro { color: var(--expense); }
-.login-msg.info { color: var(--muted); }
+.login-msg.info { color: var(--income); font-size: 0.75rem; }
+#loginEsqueci:disabled { opacity: 0.6; cursor: default; }
 .login-box .btn-add { margin-top: 0.5rem; }
 .login-box .btn-add:disabled { opacity: 0.5; cursor: wait; }
 .login-links { display: flex; justify-content: space-between; margin-top: 0.75rem; }

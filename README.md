@@ -141,7 +141,7 @@ Os arquivos `js/*.js` são scripts comuns que compartilham o escopo global, por 
 ## 🔒 Dados e privacidade
 
 - Os dados de cada usuário ficam no Firestore, acessíveis **somente** pela própria conta (ver `firestore.rules`).
-- Uma cópia fica no aparelho para funcionar offline; ao **Sair**, essa cópia e o PIN são apagados.
+- Uma cópia fica no aparelho para funcionar offline. Ao **Sair**, o PIN e a cópia de segurança local são apagados, mas o cache do Firestore fica no navegador (apagá-lo travava o login quando havia outra janela do app aberta). Outra conta que entrar no mesmo aparelho não vê esses dados no app; para remover de vez, limpe os dados do site no navegador.
 - O app não usa analytics nem faz requisições a outros sites.
 
 ---

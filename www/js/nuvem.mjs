@@ -13,13 +13,14 @@ import {
 } from '../vendor/firebase/firebase-auth.js';
 import {
   initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, getDocs, setDoc, deleteDoc, serverTimestamp, terminate, clearIndexedDbPersistence,
+  collection, doc, getDocs, setDoc, deleteDoc, serverTimestamp,
 } from '../vendor/firebase/firebase-firestore.js';
 
 const cfg = window.FIREBASE_CONFIG;
 const usandoEmulador = String(cfg.projectId).startsWith('demo-');
 const app = initializeApp(cfg);
 const auth = getAuth(app);
+auth.languageCode = 'pt-BR';   // e-mails (ex.: recuperação de senha) em português
 const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
@@ -37,6 +38,10 @@ let uid = null;
 const cache = {};          // chave → string JSON (o que o app lê)
 let mesesEnviados = {};    // 'AAAA-MM' → string JSON já gravada (para enviar só o que mudou)
 let pendentes = 0;
+
+// Promessa com prazo: se não terminar em `ms`, falha (nunca deixa a tela presa em "Carregando…")
+const comPrazo = (promessa, ms) => Promise.race([promessa,
+  new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('Tempo esgotado'), { code: 'tempo-esgotado' })), ms))]);
 
 function avisarStatus() {
   window.dispatchEvent(new CustomEvent('nuvem-status', { detail: { pendentes, online: navigator.onLine } }));
@@ -61,10 +66,10 @@ function chaveMes(t) {
 
 async function carregarTudo() {
   const base = `usuarios/${uid}`;
-  const [meses, dados] = await Promise.all([
+  const [meses, dados] = await comPrazo(Promise.all([
     getDocs(collection(db, `${base}/meses`)),
     getDocs(collection(db, `${base}/dados`)),
-  ]);
+  ]), 25000);
   mesesEnviados = {};
   let txs = [];
   meses.forEach(d => {
@@ -104,6 +109,7 @@ const MENSAGENS = {
   'auth/user-not-found': 'E-mail ou senha incorretos.',
   'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
   'auth/network-request-failed': 'Sem conexão com a internet.',
+  'auth/missing-email': 'Informe o e-mail.',
 };
 const traduzirErro = e => MENSAGENS[e?.code] || 'Não foi possível concluir. Tente novamente.';
 
@@ -127,11 +133,11 @@ window.Nuvem = {
   recuperarSenha: email => sendPasswordResetEmail(auth, email.trim()),
   traduzirErro,
 
+  // Só desconecta a conta. A cópia local do Firestore NÃO é apagada aqui: apagar o banco local
+  // trava (e trava o próximo login) se outra janela do app estiver aberta ou congelada em segundo plano.
+  // Os dados de outra conta nesse cache nunca aparecem no app (cada conta só lê usuarios/{seu uid}).
   async sair() {
     await signOut(auth);
-    // Apaga a cópia local do Firestore (importante em computador compartilhado)
-    await terminate(db);
-    await clearIndexedDbPersistence(db).catch(() => {});
   },
 
   ler(chave) { return cache[chave] ?? null; },
