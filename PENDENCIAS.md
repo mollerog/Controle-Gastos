@@ -2,10 +2,11 @@
 
 ## Para colocar no ar (web/PWA com Firebase)
 
-- [ ] Criar o projeto no Firebase e seguir "Primeira configuração do Firebase" no README.
-- [ ] Testar no celular: abrir o endereço, **instalar** (Android: menu → "Instalar app";
+- [x] Criar o projeto no Firebase e seguir "Primeira configuração do Firebase" no README.
+- [x] Testar no celular: abrir o endereço, **instalar** (Android: menu → "Instalar app";
       iPhone: Safari → Compartilhar → "Adicionar à Tela de Início"), criar conta, lançar, fechar e reabrir.
-- [ ] Testar offline no celular: modo avião → abrir o app → lançar → desligar modo avião → conferir em outro aparelho.
+- [x] Testar offline no celular: modo avião → abrir o app → lançar → desligar modo avião → conferir em outro aparelho.
+- [ ] Conferir o espaço no topo do app instalado (ajustado em 07/12) e as janelas novas.
 - [ ] Testar "Esqueci a senha" com um e-mail real (confere o template em português).
 
 ## Migração dos usuários atuais (APK → web)
