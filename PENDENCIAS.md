@@ -7,7 +7,8 @@
       iPhone: Safari → Compartilhar → "Adicionar à Tela de Início"), criar conta, lançar, fechar e reabrir.
 - [x] Testar offline no celular: modo avião → abrir o app → lançar → desligar modo avião → conferir em outro aparelho.
 - [ ] Conferir o espaço no topo do app instalado (ajustado em 07/12) e as janelas novas.
-- [ ] Testar "Esqueci a senha" com um e-mail real (confere o template em português).
+- [x] Testar "Esqueci a senha" com um e-mail real: chega em português e com o nome "Controle de Gastos" (nome público definido via provedor Google).
+- [ ] Antes de abrir para clientes: e-mail de recuperação ainda sai de noreply@...firebaseapp.com ("Remetente não verificado" no Outlook) e o texto não é editável neste projeto. Solução: domínio próprio + SMTP próprio (Authentication → Modelos → Configurações do SMTP).
 
 ## Migração dos usuários atuais (APK → web)
 
