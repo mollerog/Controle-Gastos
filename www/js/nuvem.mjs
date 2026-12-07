@@ -58,9 +58,14 @@ function gravar(promessa) {
   }).finally(() => { pendentes--; avisarStatus(); });
 }
 
+// Documento do mês onde a transação é guardada ('AAAA-MM'). Qualquer coisa fora disso vai para
+// 'sem-data' — ex.: parcelas já pagas antes da inicial, que o app grava com year/month = -1.
 function chaveMes(t) {
-  if (t.year !== undefined && t.month !== undefined) return `${t.year}-${String(t.month + 1).padStart(2, '0')}`;
-  if (t.date) return String(t.date).slice(0, 7);
+  const y = Number(t.year), m = Number(t.month);
+  if (Number.isInteger(y) && Number.isInteger(m) && y >= 1000 && y <= 9999 && m >= 0 && m <= 11) {
+    return `${y}-${String(m + 1).padStart(2, '0')}`;
+  }
+  if (t.year === undefined && /^[0-9]{4}-[0-9]{2}/.test(String(t.date || ''))) return String(t.date).slice(0, 7);
   return 'sem-data';
 }
 

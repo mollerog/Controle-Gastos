@@ -129,6 +129,22 @@ test('dados aparecem em outro aparelho com a mesma conta', async () => {
   await outro.c.close();
 });
 
+// Parcelas anteriores à inicial (ex.: lançar "3/10") ficam com year/month = -1. Antes iam para um
+// documento "-1-00", recusado pelas regras: sumiam no outro aparelho. Vale também para backups do APK.
+test('parcelas já pagas (ano -1) e datas estranhas sincronizam', async () => {
+  const conta = await cadastrar();
+  await seed({ txs: [
+    tx({ desc: 'Parcela 1/3', recurrence: 'installment', installId: 9, parcel: 1, totalParcels: 3, paid: true, year: -1, month: -1, date: '1970-01-01' }),
+    tx({ desc: 'Sem ano', year: undefined, month: undefined, date: 'lixo' }),
+    tx({ desc: 'Normal' }),
+  ] });
+  assert.equal(await page.evaluate(() => Nuvem.pendentes), 0);
+  const outro = await novoAparelho();
+  await entrar(outro.p, conta.email, conta.senha);
+  assert.deepEqual((await outro.p.evaluate(() => transactions.map(t => t.desc))).sort(), ['Normal', 'Parcela 1/3', 'Sem ano']);
+  await outro.c.close();
+});
+
 test('outra conta não vê os dados', async () => {
   await cadastrar();
   await seed({ txs: [tx({ desc: 'Segredo' })] });
