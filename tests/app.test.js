@@ -9,7 +9,7 @@ const os = require('node:os');
 const { chromium } = require('playwright');
 
 const APP = 'http://localhost:5000/';
-let browser, ctx, page, jsErrors, externas;
+let browser, ctx, page, jsErrors, externas, nativos;
 
 // CHROMIUM_PATH: opcional, para usar um Chromium já instalado em vez do baixado pelo Playwright
 before(async () => { browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}); });
@@ -21,22 +21,31 @@ async function novoAparelho() {
   // Nenhuma requisição pode sair para a internet (fontes, CDNs…): só o próprio app e os emuladores
   await c.route(u => !['localhost', '127.0.0.1'].includes(u.hostname), r => { ext.push(r.request().url()); r.abort(); });
   const p = await c.newPage();
-  const errs = [];
+  const errs = [], dlg = [];
   p.on('pageerror', e => errs.push(e.message));
-  p.on('dialog', d => d.accept());
+  p.on('dialog', d => { dlg.push(d.message()); d.accept(); });   // janelas nativas não deveriam aparecer
   await p.goto(APP);
-  return { c, p, errs, ext };
+  return { c, p, errs, ext, dlg };
 }
 
 beforeEach(async () => {
-  ({ c: ctx, p: page, errs: jsErrors, ext: externas } = await novoAparelho());
+  ({ c: ctx, p: page, errs: jsErrors, ext: externas, dlg: nativos } = await novoAparelho());
 });
-afterEach(async () => { await ctx.close(); });
+afterEach(async () => {
+  await ctx.close();
+  assert.deepEqual(nativos, [], 'apareceu janela nativa do navegador (use confirmar()/avisar())');
+});
 
 const wait = (ms, p = page) => p.waitForTimeout(ms);
 const pronto = (p = page) => p.waitForFunction(() => typeof _appIniciado !== 'undefined' && _appIniciado, null, { timeout: 15000 });
 const sincronizado = (p = page) => p.waitForFunction(() => window.Nuvem && Nuvem.pendentes === 0, null, { timeout: 15000 });
 async function reload(p = page) { await sincronizado(p); await p.reload(); await pronto(p); }
+// Clica no botão principal (ou cancelar) do diálogo do app
+async function responderDialogo(p = page, botao = '#dialogoOk') {
+  await p.waitForSelector('#dialogoApp.visivel');
+  await p.click(botao);
+  await p.waitForSelector('#dialogoApp:not(.visivel)', { state: 'attached' });
+}
 const emailNovo = () => `teste-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemplo.com`;
 
 async function cadastrar(p = page, email = emailNovo(), senha = 'senha123') {
@@ -83,8 +92,8 @@ test('sem login mostra a tela de entrada; cadastro abre o app', async () => {
 
 test('erros de login aparecem em português', async () => {
   const conta = await cadastrar();
-  await page.evaluate(() => { _saindo = false; });
-  await page.evaluate(() => sairDaConta()); await page.waitForSelector('#loginForm', { state: 'visible' });
+  await page.evaluate(() => { sairDaConta(); }); await responderDialogo();
+  await page.waitForSelector('#loginForm', { state: 'visible' });
   await page.fill('#loginEmail', conta.email);
   await page.fill('#loginSenha', 'senhaErrada');
   await page.click('#loginBotao');
@@ -102,7 +111,7 @@ test('continua logado ao reabrir, e sair limpa o aparelho', async () => {
   await seed({ txs: [tx({ desc: 'Persistente' })] });
   assert.equal(await page.evaluate(() => transactions[0].desc), 'Persistente');
   await page.evaluate(() => localStorage.setItem(KEYS.pinHash, 'x'));
-  await page.evaluate(() => sairDaConta());
+  await page.evaluate(() => { sairDaConta(); }); await responderDialogo();
   await page.waitForSelector('#loginForm', { state: 'visible' });
   assert.equal(await page.evaluate(() => localStorage.getItem(KEYS.pinHash)), null);
   assert.equal(await page.evaluate(() => typeof transactions === 'undefined' ? 0 : transactions.length), 0);
@@ -279,7 +288,7 @@ test('restaurar backup envia para a nuvem, mantém recorrências e dá para desf
   const file = path.join(os.tmpdir(), 'backup-teste.json');
   fs.writeFileSync(file, JSON.stringify(bk));
   await page.evaluate(() => openSettings());
-  await page.setInputFiles('input[type=file][accept=".json"]', file); await wait(500);
+  await page.setInputFiles('input[type=file][accept=".json"]', file); await responderDialogo(); await wait(500);
   await reload();
   assert.deepEqual(await page.evaluate(() => recurrents.map(r => r.desc)), ['Internet']);
   // o backup restaurado está na nuvem: outro aparelho vê
@@ -288,17 +297,17 @@ test('restaurar backup envia para a nuvem, mantém recorrências e dá para desf
   assert.deepEqual(await outro.p.evaluate(() => transactions.map(t => t.desc)), ['Do backup']);
   await outro.c.close();
   await page.evaluate(() => openSettings()); await wait(200);
-  await page.click('#undoRestoreBtn'); await wait(300); await reload();
+  await page.click('#undoRestoreBtn'); await responderDialogo(); await wait(300); await reload();
   assert.deepEqual(await page.evaluate(() => [transactions[0].desc, recurrents[0].desc]), ['Original', 'Fixa original']);
 });
 
 test('apagar tudo pode ser desfeito', async () => {
   await cadastrar();
   await seed({ txs: [tx({ desc: 'Guardar' })] });
-  await page.evaluate(() => resetAllData()); await wait(300); await reload();
+  await page.evaluate(() => { resetAllData(); }); await responderDialogo(); await wait(300); await reload();
   assert.equal(await page.evaluate(() => transactions.length), 0);
   await page.evaluate(() => openSettings()); await wait(200);
-  await page.click('#undoRestoreBtn'); await wait(300); await reload();
+  await page.click('#undoRestoreBtn'); await responderDialogo(); await wait(300); await reload();
   assert.equal(await page.evaluate(() => transactions[0].desc), 'Guardar');
 });
 
@@ -328,4 +337,19 @@ test('localhost usa emuladores; endereço publicado usa o projeto real', () => {
   assert.match(projeto('localhost'), /^demo-/);
   assert.match(projeto('127.0.0.1'), /^demo-/);
   assert.doesNotMatch(projeto('controle-de-gastos-75339.web.app'), /^demo-/);
+});
+
+test('diálogos do app: cancelar e Esc não executam a ação; texto não vira HTML', async () => {
+  await cadastrar();
+  await seed({ txs: [tx({ desc: 'Fica' })] });
+  await page.evaluate(() => { resetAllData(); });
+  await responderDialogo(page, '#dialogoCancelar');
+  await page.evaluate(() => { resetAllData(); });
+  await page.waitForSelector('#dialogoApp.visivel'); await page.keyboard.press('Escape');
+  await wait(200);
+  assert.equal(await page.evaluate(() => transactions.length), 1);
+  assert.equal(await page.innerText('#dialogoTitulo'), 'Apagar todos os dados?');
+  await page.evaluate(() => { avisar('<b>x</b>'); });
+  assert.equal(await page.innerText('#dialogoMensagem'), '<b>x</b>');
+  await responderDialogo();
 });

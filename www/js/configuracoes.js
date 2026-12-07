@@ -87,11 +87,12 @@ function setThemeFromSettings(theme) {
 }
 
 async function resetAllData() {
-  if (!confirm('Tem certeza? Isso vai apagar TODAS as transações, recorrências e categorias.\n\nUma cópia de segurança fica guardada em Configurações → Backup, caso precise desfazer.')) return;
+  if (!(await confirmar('Isso vai apagar TODAS as transações, recorrências e categorias.\n\nUma cópia de segurança fica guardada em Configurações → Backup, caso precise desfazer.',
+    { titulo: 'Apagar todos os dados?', icone: '🗑️', confirmar: 'Apagar tudo', perigo: true }))) return;
   try {
     await createSafetyBackup('reset');
   } catch (e) {
-    alert('Não foi possível guardar a cópia de segurança. Nada foi apagado.');
+    avisar('Não foi possível guardar a cópia de segurança. Nada foi apagado.', { titulo: 'Nada foi apagado', icone: '⚠️' });
     return;
   }
   transactions     = [];
@@ -203,7 +204,7 @@ async function exportFile(filename, content, mimeType) {
       };
       reader.readAsDataURL(blob);
     } catch(e) {
-      alert('Exportação não suportada neste dispositivo. Instale os plugins @capacitor/filesystem e @capacitor/share no projeto.');
+      avisar('Exportação não suportada neste dispositivo.', { icone: '⚠️' });
     }
   } else {
     _exportFileWeb(filename, content, mimeType);
@@ -226,7 +227,7 @@ function exportCSV() {
   const result = getExportTransactions();
   if (!result) return;
   const { txs, label } = result;
-  if (!txs.length) { alert('Nenhuma transação no período selecionado.'); return; }
+  if (!txs.length) { avisar('Nenhuma transação no período selecionado.', { icone: '📭' }); return; }
   const rows = [['Data','Descricao','Tipo','Categoria','Valor','Nota']];
   txs.forEach(t => {
     const date = t.date || (t.year + '-' + String(t.month+1).padStart(2,'0') + '-01');
@@ -241,7 +242,7 @@ function exportPDF() {
   const result = getExportTransactions();
   if (!result) return;
   const { txs, label: periodLabel } = result;
-  if (!txs.length) { alert('Nenhuma transação no período selecionado.'); return; }
+  if (!txs.length) { avisar('Nenhuma transação no período selecionado.', { icone: '📭' }); return; }
   const income  = txs.filter(t => t.type === 'income').reduce((s,t) => s+t.amount, 0);
   const expense = txs.filter(t => t.type === 'expense').reduce((s,t) => s+t.amount, 0);
   const balance = income - expense;
@@ -351,7 +352,8 @@ async function undoLastRestore() {
   if (!snap) return;
   const n = (snap.transactions || []).length;
   const when = new Date(snap.exportedAt).toLocaleString('pt-BR');
-  if (!confirm(`Voltar aos dados de ${when}?\n\n• ${n} transações\n\nOs dados atuais serão substituídos.`)) return;
+  if (!(await confirmar(`Voltar aos dados de ${when}?\n\n• ${n} transações\n\nOs dados atuais serão substituídos.`,
+    { titulo: 'Desfazer?', icone: '↩️', confirmar: 'Voltar' }))) return;
   await applyBackupData(snap);
   await storageSet(KEYS.safety, 'null');
   await updateAll();
@@ -388,11 +390,12 @@ async function importBackup(event) {
       const count = data.transactions.length;
       const recCount = (data.recurrents || []).length;
       const date = data.exportedAt ? new Date(data.exportedAt).toLocaleDateString('pt-BR') : 'desconhecida';
-      const ok = confirm(
+      const ok = await confirmar(
         `Restaurar backup de ${date}?\n\n` +
         `• ${count} transações\n` +
         `• ${recCount} recorrências\n\n` +
-        `Isso substituirá todos os dados atuais.`
+        `Isso substituirá todos os dados atuais.`,
+        { titulo: 'Restaurar backup?', icone: '📂', confirmar: 'Restaurar', perigo: true }
       );
       if (!ok) return;
 

@@ -78,9 +78,9 @@ async function loginEnviar() {
 async function sairDaConta() {
   const pend = Nuvem.pendentes;
   const aviso = pend > 0
-    ? `Há ${pend} alteração(ões) ainda não enviadas para a nuvem (sem internet?). Se sair agora, elas serão perdidas.\n\nSair mesmo assim?`
-    : 'Sair da conta neste aparelho?';
-  if (!confirm(aviso)) return;
+    ? `Há ${pend} alteração(ões) ainda não enviadas para a nuvem (sem internet?). Se sair agora, elas serão perdidas.`
+    : 'Seus dados continuam salvos na nuvem. Neste aparelho, a cópia local e o PIN serão apagados.';
+  if (!(await confirmar(aviso, { titulo: 'Sair da conta?', icone: '👋', confirmar: 'Sair', perigo: pend > 0 }))) return;
   _saindo = true;
   // Dados deste aparelho ligados à pessoa: PIN, biometria e cópia de segurança local
   [KEYS.pinLegacy, KEYS.pinHash, KEYS.pinSalt, KEYS.pinEnabled, KEYS.bioEnabled, KEYS.bioCredId, KEYS.safety]
@@ -113,5 +113,5 @@ window.addEventListener('nuvem-erro', e => {
   ind.textContent = '⚠ erro ao sincronizar';
   ind.style.display = '';
   ind.classList.add('offline');
-  if (e.detail?.code === 'permission-denied') alert('Sua sessão expirou ou não tem permissão. Entre novamente.');
+  if (e.detail?.code === 'permission-denied') avisar('Sua sessão expirou ou não tem permissão. Entre novamente.', { titulo: 'Sessão expirada', icone: '🔒' });
 });

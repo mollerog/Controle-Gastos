@@ -176,7 +176,7 @@ async function addTransaction() {
 
 function showFieldError(fieldId, msg) {
   const el = document.getElementById(fieldId);
-  if (!el) { alert(msg); return; }
+  if (!el) { avisar(msg); return; }
   el.style.borderColor = 'var(--expense)';
   el.style.boxShadow = '0 0 0 2px rgba(255,107,107,0.25)';
   // show tooltip

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Finança – Controle de Gastos</title>
 <link rel="stylesheet" href="vendor/fontes/fontes.css">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="finança">
 <!-- Chart.js 4.4.1 local para funcionar offline (MIT, licença no cabeçalho do arquivo) -->
 <script src="vendor/chart.umd.min.js"></script>
@@ -730,6 +730,19 @@
   </div>
 </div>
 
+<!-- Diálogo de confirmação/aviso (js/dialogo.js) -->
+<div id="dialogoApp" class="dialogo-fundo" onclick="if (event.target === this) _dialogoFechar(false)">
+  <div class="dialogo-caixa" role="alertdialog" aria-modal="true" aria-labelledby="dialogoTitulo" aria-describedby="dialogoMensagem">
+    <div id="dialogoIcone" class="dialogo-icone"></div>
+    <h3 id="dialogoTitulo" class="dialogo-titulo"></h3>
+    <p id="dialogoMensagem" class="dialogo-mensagem"></p>
+    <div class="dialogo-botoes">
+      <button type="button" id="dialogoCancelar" class="dialogo-btn" onclick="_dialogoFechar(false)">Cancelar</button>
+      <button type="button" id="dialogoOk" class="dialogo-btn principal" onclick="_dialogoFechar(true)">OK</button>
+    </div>
+  </div>
+</div>
+
 <!-- Tela de login -->
 <div id="loginScreen" class="visible">
   <form id="loginForm" class="login-box" onsubmit="event.preventDefault(); loginEnviar()">
@@ -932,6 +945,7 @@
 <script src="js/firebase-config.js"></script>
 <script src="js/estado.js"></script>
 <script src="js/armazenamento.js"></script>
+<script src="js/dialogo.js"></script>
 <script src="js/configuracoes.js"></script>
 <script src="js/formulario.js"></script>
 <script src="js/transacoes.js"></script>

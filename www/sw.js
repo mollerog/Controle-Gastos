@@ -13,6 +13,7 @@ const ARQUIVOS = [
   'js/firebase-config.js',
   'js/estado.js',
   'js/armazenamento.js',
+  'js/dialogo.js',
   'js/configuracoes.js',
   'js/formulario.js',
   'js/transacoes.js',

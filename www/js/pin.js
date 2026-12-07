@@ -137,10 +137,10 @@ async function processPinInput() {
   }
 }
 
-function togglePinSetting() {
+async function togglePinSetting() {
   const enabled = localStorage.getItem(KEYS.pinEnabled) === '1';
   if (enabled) {
-    if (confirm('Desativar bloqueio por PIN?')) {
+    if (await confirmar('O app deixará de pedir o PIN ao abrir neste aparelho.', { titulo: 'Desativar PIN?', icone: '🔓', confirmar: 'Desativar' })) {
       localStorage.removeItem(KEYS.pinEnabled);
       clearStoredPin();
       localStorage.removeItem(KEYS.bioEnabled);
@@ -156,7 +156,7 @@ function togglePinSetting() {
 async function toggleBiometric() {
   const enabled = localStorage.getItem(KEYS.bioEnabled) === '1';
   const pinEnabled = localStorage.getItem(KEYS.pinEnabled) === '1';
-  if (!pinEnabled) { alert('Ative o PIN primeiro.'); return; }
+  if (!pinEnabled) { avisar('Ative o PIN primeiro.', { icone: '🔒' }); return; }
   if (enabled) {
     localStorage.removeItem(KEYS.bioEnabled);
     localStorage.removeItem(KEYS.bioCredId);
@@ -167,12 +167,12 @@ async function toggleBiometric() {
   if (ok) {
     localStorage.setItem(KEYS.bioEnabled, '1');
     updatePinSettingsUI();
-    alert('Biometria ativada com sucesso!');
+    avisar('Biometria ativada com sucesso!', { icone: '👆' });
   } else {
     // Esconde o botão pois dispositivo não suporta
     const btn = document.getElementById('biometricBtn');
     if (btn) btn.style.display = 'none';
-    alert('Biometria não disponível neste dispositivo. Use apenas o PIN.');
+    avisar('Biometria não disponível neste dispositivo. Use apenas o PIN.', { icone: '👆' });
   }
 }
 

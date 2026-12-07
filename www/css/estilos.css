@@ -75,7 +75,7 @@
   }
 
   header {
-    padding: calc(env(safe-area-inset-top, 0px) + 12px) 1rem 10px;
+    padding: 12px 1rem 10px;   /* o sistema já posiciona o app abaixo da barra de status */
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1521,3 +1521,33 @@
   border: 1px solid var(--border); border-radius: 20px; padding: 0.2rem 0.55rem; white-space: nowrap;
 }
 #syncIndicator.offline { color: var(--seasonal); border-color: rgba(255,183,77,0.4); }
+
+/* ─── Diálogo de confirmação/aviso (js/dialogo.js) ───────────────── */
+.dialogo-fundo {
+  display: none; position: fixed; inset: 0; z-index: 10001;
+  background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  align-items: center; justify-content: center; padding: 1.25rem;
+}
+.dialogo-fundo.visivel { display: flex; animation: dialogoEntra 0.15s ease-out; }
+@keyframes dialogoEntra { from { opacity: 0; } to { opacity: 1; } }
+.dialogo-caixa {
+  width: 100%; max-width: 340px; text-align: center;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+  padding: 1.5rem 1.25rem 1.25rem; box-shadow: 0 16px 48px rgba(0,0,0,0.45);
+}
+.dialogo-icone { font-size: 2.2rem; margin-bottom: 0.5rem; }
+.dialogo-titulo { font-family: 'Fraunces', serif; font-size: 1.15rem; font-weight: 600; margin-bottom: 0.5rem; }
+.dialogo-mensagem {
+  font-family: 'DM Mono', monospace; font-size: 0.72rem; line-height: 1.6; color: var(--muted);
+  letter-spacing: 0.3px; white-space: pre-line; margin-bottom: 1.25rem;
+}
+.dialogo-botoes { display: flex; gap: 0.75rem; }
+.dialogo-btn {
+  flex: 1; padding: 0.8rem 0.5rem; border-radius: 10px; cursor: pointer;
+  font-family: 'DM Mono', monospace; font-size: 0.7rem; letter-spacing: 1px; text-transform: uppercase;
+  background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+}
+.dialogo-btn.principal { background: var(--accent); border-color: var(--accent); color: #0e0e10; font-weight: 700; }
+.dialogo-btn.principal.perigo { background: var(--expense); border-color: var(--expense); color: #fff; }
+body.light .dialogo-btn.principal { background: #5a8c00; border-color: #5a8c00; color: #fff; }
+body.light .dialogo-btn.principal.perigo { background: var(--expense); border-color: var(--expense); }
