@@ -1499,8 +1499,17 @@
   background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.75rem 1.5rem;
 }
 #loginScreen.carregando .login-box { display: none; }
-.login-carregando { display: none; font-size: 0.7rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.login-carregando { display: none; }
 #loginScreen.carregando .login-carregando { display: block; }
+/* Logo centralizado na tela, do tamanho em que o Android mostra o ícone na abertura */
+.login-carregando-logo {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(72vw, 45vh); height: min(72vw, 45vh); color: var(--accent);
+}
+.login-carregando-texto {
+  position: fixed; left: 0; right: 0; top: calc(50% + min(36vw, 22.5vh) - 1.5rem); text-align: center;
+  font-size: 0.7rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
+}
 .login-logo { font-family: 'Fraunces', serif; font-size: 2.2rem; font-weight: 900; color: var(--accent); text-align: center; }
 .login-titulo { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); text-align: center; margin-bottom: 1rem; }
 .login-msg { font-size: 0.65rem; line-height: 1.5; min-height: 0; }

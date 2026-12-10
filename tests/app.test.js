@@ -83,11 +83,25 @@ async function seed({ txs = [], recs = [], cats } = {}) {
 // ─── Login ────────────────────────────────────────────────────────
 
 test('sem login mostra a tela de entrada; cadastro abre o app', async () => {
-  assert.ok(await page.isVisible('#loginForm'));
+  // Ao abrir, mostra o logo de carregamento (sem piscar o formulário) até saber se há login
+  await page.waitForSelector('#loginForm', { state: 'visible' });
   await cadastrar();
   assert.ok(!(await page.isVisible('#loginScreen')));
   await page.evaluate(() => openSettings());
   assert.match(await page.innerText('#contaEmail'), /@exemplo\.com/);
+});
+
+test('abertura mostra o logo de carregamento antes de decidir entre login e app', async () => {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const p = await c.newPage();
+  // Atrasa o módulo da nuvem para dar tempo de ver a tela de carregamento
+  await p.route('**/js/nuvem.mjs', r => new Promise(ok => setTimeout(ok, 1500)).then(() => r.continue()));
+  await p.goto(APP, { waitUntil: 'commit' });
+  await p.waitForSelector('.login-carregando-logo', { state: 'visible', timeout: 1000 });
+  assert.ok(!(await p.isVisible('#loginForm')));
+  await p.waitForSelector('#loginForm', { state: 'visible' });
+  assert.ok(!(await p.isVisible('.login-carregando-logo')));
+  await c.close();
 });
 
 test('erros de login aparecem em português', async () => {
