@@ -36,8 +36,9 @@ const ARQUIVOS = [
   'vendor/fontes/fraunces-latin-600-normal.woff2',
   'vendor/fontes/fraunces-latin-900-normal.woff2',
   'icones/icone.svg',
-  'icones/icone-192.png',
-  'icones/icone-512.png',
+  'icones/abertura.svg',
+  'icones/abertura-192.png',
+  'icones/abertura-512.png',
   'icones/icone-maskable-512.png',
   'icones/apple-touch-icon.png',
 ];
