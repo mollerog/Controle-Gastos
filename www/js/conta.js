@@ -125,6 +125,38 @@ async function sairDaConta() {
   }
 }
 
+async function excluirMinhaConta() {
+  if (!navigator.onLine) {
+    await avisar('Conecte-se à internet para excluir a conta.', { titulo: 'Sem internet', icone: '📡' });
+    return;
+  }
+  const ok = await confirmar(
+    'Sua conta e TODOS os seus lançamentos, contas, categorias e orçamentos serão apagados da nuvem para sempre. ' +
+    'Isso não pode ser desfeito. Se quiser guardar uma cópia, cancele e use "Exportar backup completo" antes.',
+    { titulo: 'Excluir sua conta?', icone: '⛔', confirmar: 'Continuar', perigo: true });
+  if (!ok) return;
+  const senha = await pedirSenha('Digite sua senha para confirmar a exclusão.',
+    { titulo: 'Confirme com a senha', icone: '🔑', confirmar: 'Excluir conta', perigo: true });
+  if (senha === false) return;
+  if (!senha) { await avisar('Informe a senha.', { titulo: 'Conta não excluída', icone: '⚠️' }); return; }
+  _saindo = true;
+  loginCarregando('Excluindo conta…');
+  try {
+    await Nuvem.excluirConta(senha);
+  } catch (e) {
+    console.error('Erro ao excluir conta', e);
+    _saindo = false;
+    loginEsconder();
+    const senhaErrada = ['auth/invalid-credential', 'auth/wrong-password'].includes(e?.code);
+    await avisar(senhaErrada ? 'Senha incorreta.' : Nuvem.traduzirErro(e), { titulo: 'Conta não excluída', icone: '⚠️' });
+    return;
+  }
+  // Apaga do aparelho tudo o que é da pessoa (só o tema fica)
+  Object.values(KEYS).filter(k => k !== KEYS.theme).forEach(k => localStorage.removeItem(k));
+  sessionStorage.setItem('financa_conta_excluida', '1');
+  location.reload();
+}
+
 function atualizarConta() {
   const el = document.getElementById('contaEmail');
   if (el) el.textContent = Nuvem.email || '—';

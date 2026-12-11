@@ -10,10 +10,11 @@ import { initializeApp } from '../vendor/firebase/firebase-app.js';
 import {
   getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, sendPasswordResetEmail, signOut,
+  EmailAuthProvider, reauthenticateWithCredential, deleteUser,
 } from '../vendor/firebase/firebase-auth.js';
 import {
   initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, getDocs, setDoc, deleteDoc, serverTimestamp,
+  collection, doc, getDocs, getDocsFromServer, setDoc, deleteDoc, writeBatch, serverTimestamp,
 } from '../vendor/firebase/firebase-firestore.js';
 
 const cfg = window.FIREBASE_CONFIG;
@@ -115,6 +116,8 @@ const MENSAGENS = {
   'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
   'auth/network-request-failed': 'Sem conexão com a internet.',
   'auth/missing-email': 'Informe o e-mail.',
+  'auth/requires-recent-login': 'Por segurança, saia e entre de novo na conta antes de excluí-la.',
+  'tempo-esgotado': 'A conexão demorou demais. Verifique a internet e tente de novo.',
 };
 const traduzirErro = e => MENSAGENS[e?.code] || 'Não foi possível concluir. Tente novamente.';
 
@@ -122,6 +125,7 @@ window.Nuvem = {
   usandoEmulador,
   chavesNaNuvem: [CHAVE_TXS, ...CHAVES_DADOS],
   get email() { return auth.currentUser?.email || null; },
+  get uid() { return uid; },
   get pendentes() { return pendentes; },
 
   // cb(usuario|null) — chamado ao abrir o app e a cada login/logout
@@ -143,6 +147,40 @@ window.Nuvem = {
   // Os dados de outra conta nesse cache nunca aparecem no app (cada conta só lê usuarios/{seu uid}).
   async sair() {
     await signOut(auth);
+  },
+
+  // Exclui a conta e TODOS os dados dela na nuvem. Pede a senha de novo (o Firebase exige login
+  // recente para excluir). Ordem: confirma a senha → apaga os documentos → apaga o login.
+  // Se algo falhar antes do último passo, a conta continua existindo e dá para tentar de novo.
+  async excluirConta(senha) {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Sem usuário logado');
+    await comPrazo(reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, senha)), 20000);
+    const base = `usuarios/${user.uid}`;
+    const [meses, dados] = await comPrazo(Promise.all([
+      getDocsFromServer(collection(db, `${base}/meses`)),
+      getDocsFromServer(collection(db, `${base}/dados`)),
+    ]), 25000);
+    // Inclui também o que ainda pode estar a caminho do servidor (gravações pendentes)
+    const caminhos = new Set([
+      ...meses.docs.map(d => d.ref.path), ...dados.docs.map(d => d.ref.path),
+      ...Object.keys(mesesEnviados).map(m => `${base}/meses/${m}`),
+      ...CHAVES_DADOS.map(k => `${base}/dados/${k}`),
+    ]);
+    const lista = [...caminhos];
+    const uidAntes = uid;
+    uid = null;   // a partir daqui o app não grava mais nada
+    try {
+      for (let i = 0; i < lista.length; i += 400) {
+        const lote = writeBatch(db);
+        lista.slice(i, i + 400).forEach(c => lote.delete(doc(db, c)));
+        await comPrazo(lote.commit(), 25000);
+      }
+      await comPrazo(deleteUser(user), 20000);
+    } catch (e) {
+      uid = uidAntes;
+      throw e;
+    }
   },
 
   ler(chave) { return cache[chave] ?? null; },

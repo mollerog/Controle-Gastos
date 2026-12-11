@@ -36,6 +36,10 @@ function iniciarComLogin() {
       if (_appIniciado) { location.reload(); return; }   // saiu em outra aba
       loginMostrar();
       if (_erroAoCarregar) { document.getElementById('loginErro').textContent = _erroAoCarregar; _erroAoCarregar = ''; }
+      if (sessionStorage.getItem('financa_conta_excluida')) {
+        sessionStorage.removeItem('financa_conta_excluida');
+        document.getElementById('loginInfo').textContent = 'Sua conta e todos os seus dados foram excluídos.';
+      }
       return;
     }
     if (_appIniciado) { location.reload(); return; }     // trocou de usuário em outra aba

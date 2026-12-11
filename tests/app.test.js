@@ -383,6 +383,59 @@ test('orçamento: define limite, mostra progresso, avisa em 80% e ao estourar, s
   await outro.c.close();
 });
 
+// Lê direto do emulador do Firestore, ignorando as regras ("Bearer owner")
+async function docsNaNuvem(uid) {
+  const base = `http://localhost:8080/v1/projects/demo-controle-gastos/databases/(default)/documents/usuarios/${uid}`;
+  let total = 0;
+  for (const sub of ['meses', 'dados']) {
+    const r = await fetch(`${base}/${sub}`, { headers: { Authorization: 'Bearer owner' } });
+    total += ((await r.json()).documents || []).length;
+  }
+  return total;
+}
+
+test('excluir minha conta: senha errada não apaga nada; senha certa apaga dados e login', async () => {
+  const conta = await cadastrar();
+  await seed({ txs: [tx({ desc: 'vai sumir' })], recs: [fixa()] });
+  const uid = await page.evaluate(() => Nuvem.uid);
+  assert.ok(await docsNaNuvem(uid) >= 2);
+
+  await page.evaluate(() => openSettings()); await wait(200);
+  // Cancelar no primeiro aviso não faz nada
+  await page.click('#excluirContaBtn');
+  await responderDialogo(page, '#dialogoCancelar');
+  // Senha errada
+  await page.click('#excluirContaBtn');
+  await page.waitForSelector('#dialogoApp.visivel');
+  await page.click('#dialogoOk');                       // o pedido de senha abre em seguida
+  await page.waitForSelector('#dialogoSenha', { state: 'visible' });
+  await page.fill('#dialogoSenha', 'errada999');
+  await page.click('#dialogoOk');
+  await page.waitForFunction(() => document.getElementById('dialogoMensagem').textContent === 'Senha incorreta.');
+  await responderDialogo(page);
+  assert.ok(await docsNaNuvem(uid) >= 2, 'senha errada não pode apagar nada');
+  assert.equal(await page.isVisible('#loginScreen'), false);
+
+  // Senha certa (Enter no campo confirma)
+  await page.click('#excluirContaBtn');
+  await page.waitForSelector('#dialogoApp.visivel');
+  await page.click('#dialogoOk');                       // o pedido de senha abre em seguida
+  await page.waitForSelector('#dialogoSenha', { state: 'visible' });
+  await page.fill('#dialogoSenha', conta.senha);
+  await page.press('#dialogoSenha', 'Enter');
+  await page.waitForSelector('#loginForm', { state: 'visible', timeout: 20000 });
+  assert.match(await page.innerText('#loginInfo'), /foram excluídos/);
+  assert.equal(await docsNaNuvem(uid), 0);
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('financa_') && k !== 'financa_theme').length), 0);
+
+  // O login não existe mais
+  await page.fill('#loginEmail', conta.email);
+  await page.fill('#loginSenha', conta.senha);
+  await page.click('#loginBotao');
+  await page.waitForFunction(() => document.getElementById('loginErro').textContent.length > 0);
+  assert.match(await page.innerText('#loginErro'), /incorretos/);
+});
+
 test('política de privacidade abre pela tela de login e volta ao app', async () => {
   await page.waitForSelector('#loginForm', { state: 'visible' });
   await page.click('#loginScreen .link-privacidade');
