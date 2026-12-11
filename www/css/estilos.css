@@ -55,7 +55,7 @@
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     min-height: 100vh;
   }
 
@@ -90,7 +90,7 @@
   }
 
   header h1 {
-    font-family: 'Fraunces', serif;
+    font-family: var(--num);
     font-size: 1.6rem;
     font-weight: 900;
     color: var(--accent);
@@ -101,7 +101,7 @@
   header span {
     font-size: 0.6rem;
     color: var(--muted);
-    letter-spacing: 2px;
+    letter-spacing:.07em;
     text-transform: uppercase;
     flex-shrink: 1;
     overflow: hidden;
@@ -129,9 +129,9 @@
     border-bottom: 2px solid transparent;
     padding: 0.85rem 0.5rem;
     color: var(--muted);
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.6rem;
-    letter-spacing: 1px;
+    letter-spacing:.03em;
     text-transform: uppercase;
     cursor: pointer;
     transition: all 0.2s;
@@ -207,7 +207,7 @@
 
   .card label {
     font-size: 0.65rem;
-    letter-spacing: 3px;
+    letter-spacing:.1em;
     text-transform: uppercase;
     color: var(--muted);
     display: block;
@@ -215,7 +215,7 @@
   }
 
   .card .amount {
-    font-family: 'Fraunces', serif;
+    font-family: var(--num);
     font-size: 1.2rem;
     font-weight: 600;
     line-height: 1.2;
@@ -252,7 +252,7 @@
   }
 
   .form-card h2 {
-    font-family: 'Fraunces', serif;
+    font-family: var(--num);
     font-size: 1rem;
     font-weight: 600;
     margin-bottom: 1.25rem;
@@ -274,9 +274,9 @@
     border: none;
     border-radius: 6px;
     cursor: pointer;
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.7rem;
-    letter-spacing: 2px;
+    letter-spacing:.07em;
     text-transform: uppercase;
     background: transparent;
     color: var(--muted);
@@ -288,7 +288,7 @@
 
   .rec-label-row {
     font-size: 0.6rem;
-    letter-spacing: 2px;
+    letter-spacing:.07em;
     text-transform: uppercase;
     color: var(--muted);
     margin-bottom: 0.4rem;
@@ -316,7 +316,7 @@
     transition: all 0.2s;
     text-align: center;
     font-size: 0.6rem;
-    letter-spacing: 1px;
+    letter-spacing:.03em;
     text-transform: uppercase;
     color: var(--muted);
     background: var(--surface2);
@@ -351,7 +351,7 @@
 
   #seasonalConfig p {
     font-size: 0.6rem;
-    letter-spacing: 2px;
+    letter-spacing:.07em;
     text-transform: uppercase;
     color: var(--muted);
     margin-bottom: 0.6rem;
@@ -398,7 +398,7 @@
 
   .form-group > label {
     font-size: 0.6rem;
-    letter-spacing: 2px;
+    letter-spacing:.07em;
     text-transform: uppercase;
     color: var(--muted);
     min-height: 1rem;
@@ -414,7 +414,7 @@
     border-radius: 8px;
     padding: 0.75rem 1rem;
     color: var(--text);
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.85rem;
     outline: none;
     transition: border-color 0.2s, background 0.2s;
@@ -461,7 +461,7 @@
     background: var(--surface);
     color: var(--text);
     padding: 0.5rem;
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
   }
 
   /* Custom select dropdown */
@@ -477,7 +477,7 @@
     border-radius: 8px;
     padding: 0.75rem 2.5rem 0.75rem 1rem;
     color: var(--text);
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.85rem;
     text-align: left;
     cursor: pointer;
@@ -553,7 +553,7 @@
     align-items: center;
     gap: 0.6rem;
     padding: 0.75rem 1rem;
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.8rem;
     color: var(--text);
     cursor: pointer;
@@ -593,10 +593,10 @@
     color: #000;
     border: none;
     border-radius: 8px;
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.75rem;
     font-weight: 500;
-    letter-spacing: 2px;
+    letter-spacing:.07em;
     text-transform: uppercase;
     cursor: pointer;
     transition: all 0.2s;
@@ -627,7 +627,7 @@
   }
 
   .transactions-header h2 {
-    font-family: 'Fraunces', serif;
+    font-family: var(--num);
     font-size: 1rem;
     font-weight: 600;
   }
@@ -640,9 +640,9 @@
     border-radius: 20px;
     padding: 0.25rem 0.65rem;
     color: var(--muted);
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.6rem;
-    letter-spacing: 1px;
+    letter-spacing:.03em;
     cursor: pointer;
     transition: all 0.2s;
   }
@@ -727,7 +727,7 @@
     gap: 0.3rem;
   }
 
-  .rec-badge { font-size: 0.55rem; padding: 2px 7px; border-radius: 10px; letter-spacing: 0.8px; text-transform: uppercase; flex-shrink: 0; font-weight: 600; font-family: 'DM Mono', monospace; }
+  .rec-badge { font-size: 0.55rem; padding: 2px 7px; border-radius: 10px; letter-spacing: 0.8px; text-transform: uppercase; flex-shrink: 0; font-weight: 600; font-family: var(--ui); }
 
   .rec-badge.once        { background: rgba(136,136,136,0.1);  color: var(--muted);    border: 1px solid rgba(136,136,136,0.2); }
   .rec-badge.fixed       { background: rgba(100,181,246,0.15); color: var(--fixed);    border: 1px solid rgba(100,181,246,0.3); }
@@ -751,9 +751,9 @@
     border: none;
     border-radius: 6px;
     cursor: pointer;
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.65rem;
-    letter-spacing: 1px;
+    letter-spacing:.03em;
     text-transform: uppercase;
     background: transparent;
     color: var(--muted);
@@ -777,7 +777,7 @@
   }
 
   .var-input-row .var-label { flex: 1; font-size: 0.75rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .var-input-row .var-label small { display: block; font-size: 0.6rem; color: var(--muted); margin-top: 1px; letter-spacing: 1px; }
+  .var-input-row .var-label small { display: block; font-size: 0.6rem; color: var(--muted); margin-top: 1px; letter-spacing:.03em; }
 
   .var-input-row input {
     width: 110px;
@@ -786,7 +786,7 @@
     border-radius: 6px;
     padding: 0.4rem 0.6rem;
     color: var(--text);
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.85rem;
     outline: none;
     flex-shrink: 0;
@@ -800,9 +800,9 @@
     border-radius: 6px;
     padding: 0.4rem 0.6rem;
     color: #fff;
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.65rem;
-    letter-spacing: 1px;
+    letter-spacing:.03em;
     cursor: pointer;
     transition: all 0.2s;
     flex-shrink: 0;
@@ -827,7 +827,7 @@
     font-size: 0.65rem;
     color: var(--muted);
     margin-top: 2px;
-    letter-spacing: 1px;
+    letter-spacing:.03em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -842,7 +842,7 @@
   }
 
   .transaction-amount {
-    font-family: 'Fraunces', serif;
+    font-family: var(--num);
     font-size: 1rem;
     font-weight: 600;
     flex-shrink: 0;
@@ -920,7 +920,7 @@
   }
 
   .chart-card h2 {
-    font-family: 'Fraunces', serif;
+    font-family: var(--num);
     font-size: 1rem;
     font-weight: 600;
     margin-bottom: 1.25rem;
@@ -956,10 +956,10 @@
   .category-list { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.5rem; }
 
   .cat-row { display: grid; grid-template-columns: 90px 1fr 72px; align-items: center; gap: 0.6rem; }
-  .cat-row .cat-name { font-size: 0.72rem; color: var(--muted); letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cat-row .cat-name { font-size: 0.72rem; color: var(--muted); letter-spacing:.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cat-bar-wrap { height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
   .cat-bar { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
-  .cat-row .cat-val { font-size: 0.75rem; font-family: 'Fraunces', serif; color: var(--text); text-align: right; }
+  .cat-row .cat-val { font-size: 0.75rem; font-family: var(--num); color: var(--text); text-align: right; }
 
   .month-nav {
     display: flex;
@@ -988,7 +988,7 @@
     flex: 1;
     text-align: center;
     font-size: 0.75rem;
-    letter-spacing: 2px;
+    letter-spacing:.07em;
     text-transform: uppercase;
   }
 
@@ -997,7 +997,7 @@
     padding: 2rem;
     color: var(--muted);
     font-size: 0.75rem;
-    letter-spacing: 1px;
+    letter-spacing:.03em;
   }
 
   /* Notification banner */
@@ -1015,15 +1015,15 @@
 
   .notify-banner .nb-icon { font-size: 1.2rem; flex-shrink: 0; }
   .notify-banner .nb-text { flex: 1; }
-  .notify-banner .nb-title { font-size: 0.75rem; color: var(--fixed); margin-bottom: 3px; letter-spacing: 1px; }
+  .notify-banner .nb-title { font-size: 0.75rem; color: var(--fixed); margin-bottom: 3px; letter-spacing:.03em; }
   .notify-banner .nb-body { font-size: 0.7rem; color: var(--muted); }
 
   .notify-banner .nb-actions { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
 
   .nb-btn {
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.65rem;
-    letter-spacing: 1px;
+    letter-spacing:.03em;
     text-transform: uppercase;
     padding: 0.35rem 0.75rem;
     border-radius: 6px;
@@ -1041,7 +1041,7 @@
 
   .recurring-group-title {
     font-size: 0.65rem;
-    letter-spacing: 3px;
+    letter-spacing:.1em;
     text-transform: uppercase;
     margin-bottom: 0.75rem;
     display: flex;
@@ -1069,7 +1069,7 @@
   .recurring-item:hover { border-color: #3e3e50; }
   .recurring-item .ri-info { flex: 1; min-width: 0; }
   .recurring-item .ri-desc { font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .recurring-item .ri-meta { font-size: 0.65rem; color: var(--muted); margin-top: 3px; letter-spacing: 1px; }
+  .recurring-item .ri-meta { font-size: 0.65rem; color: var(--muted); margin-top: 3px; letter-spacing:.03em; }
 
   .ri-months { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
   .ri-month-tag {
@@ -1081,7 +1081,7 @@
     border: 1px solid rgba(255,183,77,0.2);
   }
 
-  .recurring-item .ri-amount { font-family: 'Fraunces', serif; font-size: 1rem; font-weight: 600; flex-shrink: 0; }
+  .recurring-item .ri-amount { font-family: var(--num); font-size: 1rem; font-weight: 600; flex-shrink: 0; }
   .ri-amount.income { color: var(--income); }
   .ri-amount.expense { color: var(--expense); }
 
@@ -1114,7 +1114,7 @@
   .toggle-switch input:checked + .toggle-slider { background: rgba(200,241,53,0.2); border-color: var(--accent); }
   .toggle-switch input:checked + .toggle-slider::before { transform: translate(15px, -50%); background: var(--accent); }
 
-  .toggle-label { font-size: 0.55rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  .toggle-label { font-size: 0.55rem; color: var(--muted); letter-spacing:.03em; text-transform: uppercase; }
 
   /* Edit modal */
   .modal-overlay {
@@ -1181,7 +1181,7 @@
   @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
 
   .modal h3 {
-    font-family: 'Fraunces', serif;
+    font-family: var(--num);
     font-size: 1.1rem;
     font-weight: 600;
     margin-bottom: 1.25rem;
@@ -1218,10 +1218,10 @@
     color: #000;
     border: none;
     border-radius: 8px;
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.75rem;
     font-weight: 500;
-    letter-spacing: 2px;
+    letter-spacing:.07em;
     text-transform: uppercase;
     cursor: pointer;
     transition: all 0.2s;
@@ -1235,9 +1235,9 @@
     color: var(--muted);
     border: 1px solid var(--border);
     border-radius: 8px;
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.75rem;
-    letter-spacing: 2px;
+    letter-spacing:.07em;
     text-transform: uppercase;
     cursor: pointer;
     transition: all 0.2s;
@@ -1262,7 +1262,7 @@
     border-radius: 8px;
     padding: 0.5rem 0.75rem;
     color: var(--text);
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.7rem;
     outline: none;
     transition: border-color 0.2s;
@@ -1277,7 +1277,7 @@
     border-radius: 8px;
     padding: 0.5rem 0.5rem;
     color: var(--muted);
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     font-size: 0.65rem;
     outline: none;
     cursor: pointer;
@@ -1298,7 +1298,7 @@
     gap: 0.35rem;
     font-size: 0.65rem;
     color: var(--muted);
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
   }
 
   .legend-dot {
@@ -1312,7 +1312,7 @@
   .transaction-note {
     font-size: 0.68rem;
     color: var(--muted);
-    font-family: 'DM Mono', monospace;
+    font-family: var(--ui);
     margin-top: 2px;
     letter-spacing: 0.3px;
     white-space: nowrap;
@@ -1330,7 +1330,7 @@
     margin-bottom: 1.5rem;
   }
 
-  .contas-summary .card label { font-size: 0.6rem; letter-spacing: 2px; }
+  .contas-summary .card label { font-size: 0.6rem; letter-spacing:.07em; }
   .contas-summary .card .amount { font-size: 1.4rem; }
 
   .contas-list { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -1383,7 +1383,7 @@
 
   .conta-info { flex: 1; min-width: 0; }
   .conta-desc { font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
-  .conta-meta { font-size: 0.65rem; color: var(--muted); letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conta-meta { font-size: 0.65rem; color: var(--muted); letter-spacing:.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .conta-right {
     display: flex;
@@ -1394,7 +1394,7 @@
   }
 
   .conta-amount {
-    font-family: 'Fraunces', serif;
+    font-family: var(--num);
     font-size: 1rem;
     font-weight: 600;
     color: var(--expense);
@@ -1446,7 +1446,7 @@
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text);
-    font-family: 'Fraunces', serif;
+    font-family: var(--num);
     font-size: 1.3rem;
     cursor: pointer;
     transition: all 0.15s;
@@ -1457,7 +1457,7 @@
 
   .contas-group-title {
     font-size: 0.6rem;
-    letter-spacing: 3px;
+    letter-spacing:.1em;
     text-transform: uppercase;
     color: var(--muted);
     padding: 0.5rem 0 0.4rem;
@@ -1484,7 +1484,7 @@
     color: var(--muted);
     font-size: 0.75rem;
     padding: 2rem 0;
-    letter-spacing: 1px;
+    letter-spacing:.03em;
   }
     .summary { grid-template-columns: 1fr 1fr; }
     .summary .card.balance { grid-column: 1 / -1; }
@@ -1535,10 +1535,10 @@
 }
 .login-carregando-texto {
   position: fixed; left: 0; right: 0; top: calc(50% + min(36vw, 22.5vh) - 1.5rem); text-align: center;
-  font-size: 0.7rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
+  font-size: 0.7rem; letter-spacing:.07em; text-transform: uppercase; color: var(--muted);
 }
-.login-logo { font-family: 'Fraunces', serif; font-size: 2.2rem; font-weight: 900; color: var(--accent); text-align: center; }
-.login-titulo { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); text-align: center; margin-bottom: 1rem; }
+.login-logo { font-family: var(--num); font-size: 2.2rem; font-weight: 900; color: var(--accent); text-align: center; }
+.login-titulo { font-size: 0.65rem; letter-spacing:.07em; text-transform: uppercase; color: var(--muted); text-align: center; margin-bottom: 1rem; }
 .login-msg { font-size: 0.65rem; line-height: 1.5; min-height: 0; }
 .login-msg:empty { display: none; }
 .login-msg.erro { color: var(--expense); }
@@ -1549,12 +1549,12 @@
 .login-links { display: flex; justify-content: space-between; margin-top: 0.75rem; }
 .login-links button {
   background: none; border: none; color: var(--accent); cursor: pointer;
-  font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 0.5px; padding: 0.25rem 0;
+  font-family: var(--ui); font-size: 0.65rem; letter-spacing:.02em; padding: 0.25rem 0;
 }
 
 /* Indicador de sincronização no cabeçalho */
 #syncIndicator {
-  font-size: 0.6rem; letter-spacing: 1px; color: var(--muted);
+  font-size: 0.6rem; letter-spacing:.03em; color: var(--muted);
   border: 1px solid var(--border); border-radius: 20px; padding: 0.2rem 0.55rem; white-space: nowrap;
 }
 #syncIndicator.offline { color: var(--seasonal); border-color: rgba(255,183,77,0.4); }
@@ -1573,16 +1573,16 @@
   padding: 1.5rem 1.25rem 1.25rem; box-shadow: 0 16px 48px rgba(0,0,0,0.45);
 }
 .dialogo-icone { font-size: 2.2rem; margin-bottom: 0.5rem; }
-.dialogo-titulo { font-family: 'Fraunces', serif; font-size: 1.15rem; font-weight: 600; margin-bottom: 0.5rem; }
+.dialogo-titulo { font-family: var(--num); font-size: 1.15rem; font-weight: 600; margin-bottom: 0.5rem; }
 .dialogo-mensagem {
-  font-family: 'DM Mono', monospace; font-size: 0.72rem; line-height: 1.6; color: var(--muted);
+  font-family: var(--ui); font-size: 0.72rem; line-height: 1.6; color: var(--muted);
   letter-spacing: 0.3px; white-space: pre-line; margin-bottom: 1.25rem;
 }
-.dialogo-senha { width: 100%; margin: 0 0 1rem; padding: 0.7rem 0.85rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.85rem; }
+.dialogo-senha { width: 100%; margin: 0 0 1rem; padding: 0.7rem 0.85rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: var(--ui); font-size: 0.85rem; }
 .dialogo-botoes { display: flex; gap: 0.75rem; }
 .dialogo-btn {
   flex: 1; padding: 0.8rem 0.5rem; border-radius: 10px; cursor: pointer;
-  font-family: 'DM Mono', monospace; font-size: 0.7rem; letter-spacing: 1px; text-transform: uppercase;
+  font-family: var(--ui); font-size: 0.7rem; letter-spacing:.03em; text-transform: uppercase;
   background: var(--surface2); border: 1px solid var(--border); color: var(--text);
 }
 .dialogo-btn.principal { background: var(--accent); border-color: var(--accent); color: #0e0e10; font-weight: 700; }
@@ -1594,16 +1594,16 @@ body.light .dialogo-btn.principal.perigo { background: var(--expense); border-co
 .orc-card { margin-bottom: 1rem; }
 .orc-topo { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
 .orc-topo h2 { flex: 1; }
-.orc-badge { font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 1px; text-transform: uppercase;
+.orc-badge { font-family: var(--ui); font-size: 0.6rem; letter-spacing:.03em; text-transform: uppercase;
   padding: 0.2rem 0.5rem; border-radius: 20px; color: var(--expense); background: rgba(255,92,92,0.12); border: 1px solid rgba(255,92,92,0.3); }
 .orc-editar { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; padding: 0.3rem 0.7rem;
-  font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+  font-family: var(--ui); font-size: 0.65rem; letter-spacing:.03em; text-transform: uppercase; cursor: pointer; }
 .orc-vazio { font-size: 0.72rem; color: var(--muted); line-height: 1.5; }
 .orc-lista { display: flex; flex-direction: column; gap: 0.9rem; }
 .orc-lista:empty { display: none; }
 .orc-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
 .orc-nome { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.orc-pct { font-family: 'Fraunces', serif; font-weight: 600; font-size: 0.95rem; }
+.orc-pct { font-family: var(--num); font-weight: 600; font-size: 0.95rem; }
 .orc-barra { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; margin: 0.35rem 0; }
 .orc-barra > div { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
 .orc-valores { font-size: 0.65rem; color: var(--muted); letter-spacing: 0; flex-wrap: wrap; row-gap: 0; }
@@ -1620,9 +1620,9 @@ body.light .dialogo-btn.principal.perigo { background: var(--expense); border-co
 .orc-campo-nome { flex: 1; min-width: 0; font-size: 0.8rem; }
 .orc-campo-nome small { display: block; font-size: 0.6rem; color: var(--muted); letter-spacing: 0; margin-top: 2px; }
 .orc-campo input { width: 6.5rem; flex-shrink: 0; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
-  padding: 0.5rem 0.6rem; color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.8rem; text-align: right; }
+  padding: 0.5rem 0.6rem; color: var(--text); font-family: var(--ui); font-size: 0.8rem; text-align: right; }
 
-.links-legais { text-align: center; margin-top: 0.85rem; font-size: 0.62rem; letter-spacing: 1px; color: var(--muted); }
+.links-legais { text-align: center; margin-top: 0.85rem; font-size: 0.62rem; letter-spacing:.03em; color: var(--muted); }
 .links-legais a { color: var(--muted); text-decoration: underline; }
 .login-aceite { margin-top: 0.6rem; font-size: 0.62rem; line-height: 1.5; color: var(--muted); text-align: center; }
 .login-aceite a { color: var(--accent); }

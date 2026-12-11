@@ -4,15 +4,14 @@
 // Init — aguarda carregar dados antes de renderizar
 async function init() {
   // Fix header height — compensate body and tabs top
+  // Cabeçalho fixo no topo e barra de abas fixa embaixo: o conteúdo começa logo abaixo do cabeçalho
   requestAnimationFrame(() => {
     const h = document.querySelector('header');
-    const tabs = document.querySelector('.tabs');
-    if (h && tabs) {
-      const hh = h.offsetHeight;
-      tabs.style.top = hh + 'px';
-      document.body.style.paddingTop = (hh + tabs.offsetHeight) + 'px';
-    }
+    if (h) document.body.style.paddingTop = h.offsetHeight + 'px';
   });
+  const hora = new Date().getHours();
+  const saud = document.getElementById('saudacao');
+  if (saud) saud.textContent = hora < 5 ? 'Boa noite' : hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
   await loadData();
   await initPinLock();
   applyTheme(currentTheme);

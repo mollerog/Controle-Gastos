@@ -4,10 +4,18 @@ function fmt(val) {
 }
 
 function switchTab(tab, btn) {
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
-  document.getElementById('tab-' + tab).classList.add('active');
+  const botoes = [...document.querySelectorAll('.tabs button')];
+  const de = botoes.findIndex(b => b.classList.contains('active'));
+  const para = botoes.indexOf(btn);
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active', 'vem-da-direita', 'vem-da-esquerda'));
+  botoes.forEach(b => b.classList.remove('active'));
+  const painel = document.getElementById('tab-' + tab);
+  // Animação: a tela nova entra do lado para onde o usuário "andou" na barra de abas
+  if (de !== -1 && de !== para) painel.classList.add(para > de ? 'vem-da-direita' : 'vem-da-esquerda');
+  painel.classList.add('active');
   btn.classList.add('active');
+  document.querySelector('.tabs').style.setProperty('--aba', para);
+  if (de !== para) window.scrollTo({ top: 0, behavior: 'instant' });
   if (tab === 'recorrentes') renderRecurrents();
   if (tab === 'contas') renderContas();
   if (tab === 'futuras') renderFuturas();
@@ -80,7 +88,7 @@ function populateCategorySelect() {
   inputRow.id = 'newCatInputRow';
   inputRow.style.cssText = 'display:none;padding:0.5rem 0.75rem;gap:0.5rem;flex-direction:column';
   inputRow.innerHTML = `
-    <div id="catInputLabel" style="font-family:'DM Mono',monospace;font-size:0.6rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:2px">Nova categoria</div>
+    <div id="catInputLabel" style="font-family:var(--ui);font-size:0.6rem;color:var(--muted);letter-spacing:.03em;margin-bottom:2px">Nova categoria</div>
     <div id="iconPicker" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px">
       ${(currentType === 'income'
         ? ['💰','💼','🧑‍💼','🛠️','🧾','💳','🔄','📊','🏦','🏠','💻','📌','➕','📈','🎁','💵','🏷️','🛒','🔧']
@@ -92,7 +100,7 @@ function populateCategorySelect() {
     <div style="display:flex;gap:0.4rem;align-items:center">
       <div id="selectedIconPreview" style="width:36px;height:36px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0">🏷️</div>
       <input id="newCatName" type="text" placeholder="Nome da categoria"
-        style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:0.4rem 0.6rem;color:var(--text);font-family:'DM Mono',monospace;font-size:0.78rem;outline:none">
+        style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:0.4rem 0.6rem;color:var(--text);font-family:var(--ui);font-size:0.78rem;outline:none">
       <button onclick="confirmNewCategory()" style="background:var(--accent);border:none;border-radius:6px;padding:0.4rem 0.7rem;color:#000;font-weight:700;cursor:pointer;font-size:0.8rem">✓</button>
     </div>`;
   dropdown.appendChild(inputRow);

@@ -136,7 +136,7 @@ function updateDonut() {
         tooltip: {
           position: 'nearest',
           callbacks: { label: c => ' ' + fmt(c.raw) },
-          bodyFont: { family: 'DM Mono' },
+          bodyFont: { family: 'Jakarta' },
           backgroundColor: '#18181c',
           borderColor: '#2e2e38',
           borderWidth: 1,
@@ -234,13 +234,13 @@ function updateRanking() {
     const cat = allCats.find(c => c.name === t.category) || { icon: '📦' };
     const pct = max > 0 ? (t.amount / max * 100) : 0;
     const medals = ['🥇','🥈','🥉'];
-    const medal = medals[i] || `<span style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--muted)">${i+1}</span>`;
+    const medal = medals[i] || `<span style="font-family:var(--ui);font-size:0.65rem;color:var(--muted)">${i+1}</span>`;
     return `
       <div style="display:flex;flex-direction:column;gap:4px">
         <div style="display:flex;align-items:center;gap:0.5rem">
           <span style="font-size:0.9rem;width:20px;text-align:center;flex-shrink:0">${medal}</span>
           <span style="font-size:0.75rem;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(cat.icon)} ${esc(t.desc)}</span>
-          <span style="font-family:'Fraunces',serif;font-size:0.85rem;font-weight:600;color:var(--expense);flex-shrink:0">${fmt(t.amount)}</span>
+          <span style="font-family:var(--num);font-size:0.85rem;font-weight:600;color:var(--expense);flex-shrink:0">${fmt(t.amount)}</span>
         </div>
         <div style="height:3px;background:var(--surface2);border-radius:2px;margin-left:28px">
           <div style="height:3px;width:${pct}%;background:var(--expense);border-radius:2px;transition:width 0.4s ease"></div>
@@ -317,10 +317,10 @@ function updateBarChart() {
     ]},
     options: {
       responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { labels: { color: '#888', font: { family: 'DM Mono', size: 10 }, boxWidth: 10 } }, tooltip: { callbacks: { label: c => ' ' + fmt(c.raw) }, bodyFont: { family: 'DM Mono' }, backgroundColor: '#18181c', borderColor: '#2e2e38', borderWidth: 1 } },
+      plugins: { legend: { labels: { color: '#888', font: { family: 'Jakarta', size: 10 }, boxWidth: 10 } }, tooltip: { callbacks: { label: c => ' ' + fmt(c.raw) }, bodyFont: { family: 'Jakarta' }, backgroundColor: '#18181c', borderColor: '#2e2e38', borderWidth: 1 } },
       scales: {
-        x: { ticks: { color: '#666', font: { family: 'DM Mono', size: 10 } }, grid: { color: '#2e2e38' } },
-        y: { beginAtZero: true, ticks: { color: '#666', font: { family: 'DM Mono', size: 10 }, callback: v => {
+        x: { ticks: { color: '#666', font: { family: 'Jakarta', size: 10 } }, grid: { color: '#2e2e38' } },
+        y: { beginAtZero: true, ticks: { color: '#666', font: { family: 'Jakarta', size: 10 }, callback: v => {
           if (v >= 1000000) return 'R$' + (v/1000000).toFixed(1) + 'M';
           if (v >= 1000) return 'R$' + (v/1000).toFixed(v % 1000 === 0 ? 0 : 1) + 'k';
           return 'R$' + v.toFixed(0);
@@ -390,10 +390,10 @@ function updateSaldoLine() {
     data: { labels, datasets: [{ label: 'Saldo', data, borderColor: 'rgba(200,241,53,0.9)', backgroundColor: grad, borderWidth: 2, pointRadius: 3, pointBackgroundColor: 'var(--accent)', tension: 0.4, fill: true }]},
     options: {
       responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + fmt(c.raw) }, bodyFont: { family: 'DM Mono' }, backgroundColor: '#18181c', borderColor: '#2e2e38', borderWidth: 1 }},
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + fmt(c.raw) }, bodyFont: { family: 'Jakarta' }, backgroundColor: '#18181c', borderColor: '#2e2e38', borderWidth: 1 }},
       scales: {
-        x: { ticks: { color: '#666', font: { family: 'DM Mono', size: 9 } }, grid: { color: '#2e2e38' } },
-        y: { beginAtZero: true, ticks: { color: '#666', font: { family: 'DM Mono', size: 9 }, callback: v => {
+        x: { ticks: { color: '#666', font: { family: 'Jakarta', size: 9 } }, grid: { color: '#2e2e38' } },
+        y: { beginAtZero: true, ticks: { color: '#666', font: { family: 'Jakarta', size: 9 }, callback: v => {
           if (Math.abs(v) >= 1000000) return 'R$' + (v/1000000).toFixed(1) + 'M';
           if (Math.abs(v) >= 1000) return 'R$' + (v/1000).toFixed(v % 1000 === 0 ? 0 : 1) + 'k';
           return 'R$' + v.toFixed(0);
@@ -448,9 +448,9 @@ function updateComparativo() {
     const arrow = diff === 0 ? '─' : (up ? '▲' : '▼');
     return `
       <div style="display:flex;align-items:center;gap:0.5rem">
-        <span style="flex:1;font-family:'DM Mono',monospace;font-size:${r.isCat ? '0.62' : '0.68'}rem;color:${r.isCat ? 'var(--muted)' : 'var(--text)'};${r.isCat ? 'padding-left:0.5rem' : ''}">${esc(r.label)}</span>
-        <span style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted)">${fmt(r.cur)}</span>
-        <span style="font-family:'DM Mono',monospace;font-size:0.62rem;color:${color};min-width:52px;text-align:right">${arrow} ${Math.abs(pct)}%</span>
+        <span style="flex:1;font-family:var(--ui);font-size:${r.isCat ? '0.62' : '0.68'}rem;color:${r.isCat ? 'var(--muted)' : 'var(--text)'};${r.isCat ? 'padding-left:0.5rem' : ''}">${esc(r.label)}</span>
+        <span style="font-family:var(--ui);font-size:0.62rem;color:var(--muted)">${fmt(r.cur)}</span>
+        <span style="font-family:var(--ui);font-size:0.62rem;color:${color};min-width:52px;text-align:right">${arrow} ${Math.abs(pct)}%</span>
       </div>`;
   }).join('');
 }
@@ -496,8 +496,8 @@ function updateProjecao() {
 
   document.getElementById('projecaoList').innerHTML = rows.map(r => `
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <span style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted)">${esc(r.label)}</span>
-      <span style="font-family:'DM Mono',monospace;font-size:0.7rem;color:${r.color};font-weight:600">${fmt(r.value)}</span>
+      <span style="font-family:var(--ui);font-size:0.62rem;color:var(--muted)">${esc(r.label)}</span>
+      <span style="font-family:var(--ui);font-size:0.7rem;color:${r.color};font-weight:600">${fmt(r.value)}</span>
     </div>`).join('');
 
   const el = document.getElementById('projecaoSaldo');
@@ -643,7 +643,7 @@ function renderFuturas() {
         ? '<span style="color:var(--muted);font-size:0.75rem">A definir</span>'
         : '+' + fmt(t.amount);
     const overdueTag = t.overdue
-      ? `<span style="font-size:0.6rem;font-family:'DM Mono',monospace;letter-spacing:0.5px;text-transform:uppercase;background:rgba(255,165,0,0.12);color:#ffaa00;border:1px solid rgba(255,165,0,0.3);border-radius:20px;padding:0.15rem 0.45rem">⏰ ${MONTH_NAMES[t.overdueMonth]}</span>`
+      ? `<span style="font-size:0.6rem;font-family:var(--ui);letter-spacing:.02em;background:rgba(255,165,0,0.12);color:#ffaa00;border:1px solid rgba(255,165,0,0.3);border-radius:20px;padding:0.15rem 0.45rem">⏰ ${MONTH_NAMES[t.overdueMonth]}</span>`
       : '';
     return `
       <div class="conta-item conta-grade ${confirmada ? 'paga' : ''}" style="${t.overdue && !confirmada ? 'border-left:2px solid #ffaa00;padding-left:0.5rem' : ''}">

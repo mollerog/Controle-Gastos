@@ -182,7 +182,7 @@ function showFieldError(fieldId, msg) {
   // show tooltip
   const tip = document.createElement('div');
   tip.textContent = msg;
-  tip.style.cssText = 'position:absolute;background:var(--expense);color:#fff;font-size:0.65rem;font-family:"DM Mono",monospace;padding:4px 8px;border-radius:6px;z-index:9999;white-space:nowrap;letter-spacing:0.5px;pointer-events:none;margin-top:2px';
+  tip.style.cssText = 'position:absolute;background:var(--expense);color:#fff;font-size:0.65rem;font-family:var(--ui);padding:4px 8px;border-radius:6px;z-index:9999;white-space:nowrap;letter-spacing:.02em;pointer-events:none;margin-top:2px';
   el.parentNode.style.position = 'relative';
   el.parentNode.appendChild(tip);
   setTimeout(() => {

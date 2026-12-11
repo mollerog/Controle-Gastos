@@ -221,20 +221,20 @@ function renderRecurrents() {
     } else if (definedTx) {
       amtStr = (r.type === 'income' ? '+' : '−') + fmt(definedTx.amount);
     } else if (!r.active) {
-      amtStr = '<span style="color:var(--muted);font-size:0.72rem;font-family:\'DM Mono\',monospace;letter-spacing:0.5px">—</span>';
+      amtStr = '<span style="color:var(--muted);font-size:0.72rem;font-family:var(--ui);letter-spacing:.02em">—</span>';
     } else {
-      amtStr = '<span style="color:#e040fb;font-size:0.72rem;font-family:\'DM Mono\',monospace;letter-spacing:0.5px">A definir</span>';
+      amtStr = '<span style="color:#e040fb;font-size:0.72rem;font-family:var(--ui);letter-spacing:.02em">A definir</span>';
     }
 
     // Card de input — estilizado com cor variável quando pendente
     const variableInput = isPending ? `
       <div style="margin-top:0.65rem;padding-top:0.65rem;border-top:1px solid rgba(224,64,251,0.25);background:rgba(224,64,251,0.04);border-radius:0 0 10px 10px;margin:-0rem;padding:0.65rem 0 0">
-        <div style="font-size:0.58rem;letter-spacing:1.5px;text-transform:uppercase;color:#e040fb;margin-bottom:0.5rem;font-family:'DM Mono',monospace;opacity:0.85">✏️ Definir valor — ${MONTH_NAMES[m]}</div>
+        <div style="font-size:0.58rem;letter-spacing:1.5px;color:#e040fb;margin-bottom:0.5rem;font-family:var(--ui);opacity:0.85">✏️ Definir valor — ${MONTH_NAMES[m]}</div>
         <div style="display:flex;gap:0.5rem;align-items:center">
           <input id="var-amt-${r.id}" type="number" placeholder="0,00" min="0" step="0.01"
-            style="flex:1;background:rgba(224,64,251,0.08);border:1px solid rgba(224,64,251,0.35);border-radius:8px;padding:0.6rem 0.75rem;color:var(--text);font-family:'DM Mono',monospace;font-size:0.85rem;outline:none;box-sizing:border-box;-webkit-appearance:none;-moz-appearance:textfield;appearance:none;">
+            style="flex:1;background:rgba(224,64,251,0.08);border:1px solid rgba(224,64,251,0.35);border-radius:8px;padding:0.6rem 0.75rem;color:var(--text);font-family:var(--ui);font-size:0.85rem;outline:none;box-sizing:border-box;-webkit-appearance:none;-moz-appearance:textfield;appearance:none;">
           <button onclick="confirmVariable(${r.id})"
-            style="padding:0.6rem 1rem;background:#e040fb;border:none;border-radius:8px;color:#fff;font-family:'DM Mono',monospace;font-size:0.7rem;font-weight:700;cursor:pointer;letter-spacing:1px;white-space:nowrap;flex-shrink:0">
+            style="padding:0.6rem 1rem;background:#e040fb;border:none;border-radius:8px;color:#fff;font-family:var(--ui);font-size:0.7rem;font-weight:700;cursor:pointer;letter-spacing:.03em;white-space:nowrap;flex-shrink:0">
             Definir
           </button>
         </div>
@@ -348,14 +348,14 @@ function renderRecurrents() {
               <div class="ri-meta">${esc(first.category)} · ${fmt(currentParcelAmt)}/parcela · ${fmt(totalAmt)} total</div>
             </div>
             <div style="text-align:right">
-              <div style="font-family:'Fraunces',serif;font-size:1rem;font-weight:600;color:${color}">${paid}/${total}</div>
-              <div style="font-size:0.62rem;color:var(--muted);letter-spacing:0.5px">${remaining} restante(s)</div>
+              <div style="font-family:var(--num);font-size:1rem;font-weight:600;color:${color}">${paid}/${total}</div>
+              <div style="font-size:0.62rem;color:var(--muted);letter-spacing:.02em">${remaining} restante(s)</div>
             </div>
           </div>
           <div style="background:var(--surface2);border-radius:4px;height:4px;overflow:hidden">
             <div style="height:100%;width:${pct}%;background:${color};border-radius:4px;transition:width 0.4s"></div>
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:0.65rem;color:var(--muted);font-family:'DM Mono',monospace">
+          <div style="display:flex;justify-content:space-between;font-size:0.65rem;color:var(--muted);font-family:var(--ui)">
             <span>Pago: ${fmt(paidAmt)}</span>
             <span>Restante: ${fmt(remainingAmt)}</span>
           </div>
@@ -382,32 +382,32 @@ function renderRecurrents() {
   const totalFixed    = recurrents.filter(r => r.active && r.recurrence === 'fixed' && r.type === 'expense').reduce((s, r) => s + effectiveAmount(r), 0);
   const pendingVarExp = recurrents.filter(r => r.active && r.recurrence === 'fixed' && r.type === 'expense' && r.valueType === 'variable' && !transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip')).length;
   document.getElementById('fixedSummary').innerHTML = `
-    <div style="font-family:'Fraunces',serif;font-size:1.8rem;font-weight:600;color:var(--expense)">${fmt(totalFixed + instExpMonth)}</div>
-    <div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:1px">em despesas fixas + parcelas este mês</div>
-    ${pendingVarExp > 0 ? `<div style="font-size:0.65rem;color:#e040fb;margin-top:6px;letter-spacing:1px">+ ${pendingVarExp} conta(s) variável a definir</div>` : ''}
-    ${instExpCount > 0 ? `<div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:1px">${instExpCount} parcela(s): ${fmt(instExpMonth)}</div>` : ''}
+    <div style="font-family:var(--num);font-size:1.8rem;font-weight:600;color:var(--expense)">${fmt(totalFixed + instExpMonth)}</div>
+    <div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:.03em">em despesas fixas + parcelas este mês</div>
+    ${pendingVarExp > 0 ? `<div style="font-size:0.65rem;color:#e040fb;margin-top:6px;letter-spacing:.03em">+ ${pendingVarExp} conta(s) variável a definir</div>` : ''}
+    ${instExpCount > 0 ? `<div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:.03em">${instExpCount} parcela(s): ${fmt(instExpMonth)}</div>` : ''}
   `;
 
   const totalFixedIncome    = recurrents.filter(r => r.active && r.recurrence === 'fixed' && r.type === 'income').reduce((s, r) => s + effectiveAmount(r), 0);
   const pendingVarInc = recurrents.filter(r => r.active && r.recurrence === 'fixed' && r.type === 'income' && r.valueType === 'variable' && !transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip')).length;
   document.getElementById('fixedIncomeSummary').innerHTML = `
-    <div style="font-family:'Fraunces',serif;font-size:1.8rem;font-weight:600;color:var(--income)">${fmt(totalFixedIncome + instIncMonth)}</div>
-    <div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:1px">em receitas fixas + parcelas este mês</div>
-    ${pendingVarInc > 0 ? `<div style="font-size:0.65rem;color:#e040fb;margin-top:6px;letter-spacing:1px">+ ${pendingVarInc} entrada(s) variável a definir</div>` : ''}
-    ${instIncCount > 0 ? `<div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:1px">${instIncCount} parcela(s): ${fmt(instIncMonth)}</div>` : ''}
+    <div style="font-family:var(--num);font-size:1.8rem;font-weight:600;color:var(--income)">${fmt(totalFixedIncome + instIncMonth)}</div>
+    <div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:.03em">em receitas fixas + parcelas este mês</div>
+    ${pendingVarInc > 0 ? `<div style="font-size:0.65rem;color:#e040fb;margin-top:6px;letter-spacing:.03em">+ ${pendingVarInc} entrada(s) variável a definir</div>` : ''}
+    ${instIncCount > 0 ? `<div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:.03em">${instIncCount} parcela(s): ${fmt(instIncMonth)}</div>` : ''}
   `;
 
   const ie = recurrents.filter(r => r.active && r.type === 'expense' && r.recurrence === 'fixed').reduce((s,r) => s+r.amount, 0) + instExpMonth;
   const ii = recurrents.filter(r => r.active && r.type === 'income'  && r.recurrence === 'fixed').reduce((s,r) => s+r.amount, 0) + instIncMonth;
   document.getElementById('currentMonthImpact').innerHTML = `
-    <div style="font-size:0.65rem;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:0.5rem">${MONTH_NAMES[m]}</div>
+    <div style="font-size:0.65rem;color:var(--muted);letter-spacing:.07em;margin-bottom:0.5rem">${MONTH_NAMES[m]}</div>
     <div style="display:flex;justify-content:space-between;margin-bottom:0.35rem">
       <span style="font-size:0.75rem;color:var(--muted)">Despesas fixas + parcelas</span>
-      <span style="font-family:'Fraunces',serif;color:var(--expense)">${fmt(ie)}</span>
+      <span style="font-family:var(--num);color:var(--expense)">${fmt(ie)}</span>
     </div>
     <div style="display:flex;justify-content:space-between">
       <span style="font-size:0.75rem;color:var(--muted)">Receitas fixas + parcelas</span>
-      <span style="font-family:'Fraunces',serif;color:var(--income)">${fmt(ii)}</span>
+      <span style="font-family:var(--num);color:var(--income)">${fmt(ii)}</span>
     </div>
   `;
 }
