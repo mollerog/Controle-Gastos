@@ -505,7 +505,17 @@ function updateProjecao() {
   el.style.color = positive ? 'var(--income)' : 'var(--expense)';
 }
 
-function recTags(t) {
+// Linha de conta (A Pagar / A Receber): todas com a mesma altura e o dia sempre visível.
+// Grade: [check][ícone][descrição  valor] / [dia · categoria] / [etiquetas]
+function contaDia(t) {
+  return 'Dia ' + new Date(t.date + 'T12:00:00').getDate().toString().padStart(2, '0');
+}
+function contaDescricao(t) {
+  // "Capital de Giro (2/24)" → "Capital de Giro": a parcela já aparece na etiqueta
+  return t.recurrence === 'installment' ? String(t.desc).replace(/\s*\(\d+\/\d+\)\s*$/, '') : t.desc;
+}
+
+function recTags(t, extra = '') {
   const rec = t.recurrence || 'once';
   let recTag = '';
   if (rec === 'once')             recTag = '<span class="rec-badge once">1× Única</span>';
@@ -520,7 +530,7 @@ function recTags(t) {
       ? '<span class="rec-badge variable">✏️ Variável</span>'
       : '<span class="rec-badge val-fixed">💰 Fixo</span>';
   }
-  return `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${recTag}${valTag}</div>`;
+  return `<div class="conta-tags">${extra}${recTag}${valTag}</div>`;
 }
 
 function getOverdueFuturas() {
@@ -636,18 +646,13 @@ function renderFuturas() {
       ? `<span style="font-size:0.6rem;font-family:'DM Mono',monospace;letter-spacing:0.5px;text-transform:uppercase;background:rgba(255,165,0,0.12);color:#ffaa00;border:1px solid rgba(255,165,0,0.3);border-radius:20px;padding:0.15rem 0.45rem">⏰ ${MONTH_NAMES[t.overdueMonth]}</span>`
       : '';
     return `
-      <div class="conta-item ${confirmada ? 'paga' : ''}" style="${t.overdue && !confirmada ? 'border-left:2px solid #ffaa00;padding-left:0.5rem' : ''}">
+      <div class="conta-item conta-grade ${confirmada ? 'paga' : ''}" style="${t.overdue && !confirmada ? 'border-left:2px solid #ffaa00;padding-left:0.5rem' : ''}">
         <button class="conta-check" onclick="toggleFutura('${t.id}')" ${isVariablePending ? 'disabled style="opacity:0.3"' : ''}>${confirmada ? '✓' : ''}</button>
         <div class="conta-cat-icon">${esc(cat.icon)}</div>
-        <div class="conta-info">
-          <div class="conta-desc">${esc(t.desc)}${t.isVirtual ? ' <span style="font-size:0.6rem;color:var(--muted)">⚡</span>' : ''}</div>
-          <div class="conta-meta">${esc(t.category)} · Dia ${new Date(t.date + 'T12:00:00').getDate().toString().padStart(2,'0')}</div>
-          ${overdueTag ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${overdueTag}</div>` : ''}
-          ${recTags(t)}
-        </div>
-        <div class="conta-right">
-          <div class="conta-amount income" style="${isVariablePending ? 'color:var(--muted)' : confirmada ? '' : t.overdue ? 'color:#ffaa00' : ''}">${amountDisplay}</div>
-        </div>
+        <div class="conta-desc">${esc(contaDescricao(t))}${t.isVirtual ? ' <span style="font-size:0.6rem;color:var(--muted)">⚡</span>' : ''}</div>
+        <div class="conta-amount income" style="${isVariablePending ? 'color:var(--muted)' : confirmada ? '' : t.overdue ? 'color:#ffaa00' : ''}">${amountDisplay}</div>
+        <div class="conta-meta"><span class="conta-dia">${contaDia(t)}</span><span class="conta-cat">${esc(t.category)}</span></div>
+        ${recTags(t, overdueTag)}
       </div>
     `;
   }).join('');
@@ -714,17 +719,13 @@ function renderContas() {
         ? '<span style="color:var(--muted);font-size:0.75rem">A definir</span>'
         : '−' + fmt(t.amount);
     return `
-      <div class="conta-item ${paga ? 'paga' : ''}" id="conta-${t.id}">
+      <div class="conta-item conta-grade ${paga ? 'paga' : ''}" id="conta-${t.id}">
         <button class="conta-check" onclick="togglePaga('${t.id}')" ${isVariablePending ? 'disabled style="opacity:0.3"' : ''}>${paga ? '✓' : ''}</button>
         <div class="conta-cat-icon">${esc(cat.icon)}</div>
-        <div class="conta-info">
-          <div class="conta-desc">${esc(t.desc)}${t.isVirtual ? ' <span style="font-size:0.6rem;color:var(--muted)">⚡</span>' : ''}</div>
-          <div class="conta-meta">${esc(t.category)} · Dia ${new Date(t.date + 'T12:00:00').getDate().toString().padStart(2,'0')}</div>
-          ${recTags(t)}
-        </div>
-        <div class="conta-right">
-          <div class="conta-amount">${amountDisplay}</div>
-        </div>
+        <div class="conta-desc">${esc(contaDescricao(t))}${t.isVirtual ? ' <span style="font-size:0.6rem;color:var(--muted)">⚡</span>' : ''}</div>
+        <div class="conta-amount">${amountDisplay}</div>
+        <div class="conta-meta"><span class="conta-dia">${contaDia(t)}</span><span class="conta-cat">${esc(t.category)}</span></div>
+        ${recTags(t)}
       </div>
     `;
   }).join('');

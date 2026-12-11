@@ -1405,6 +1405,33 @@
   .conta-amount.income { color: var(--income); }
   .conta-item.paga .conta-amount { color: var(--muted); }
 
+  /* A Pagar / A Receber: grade com altura fixa — descrição na largura toda; dia e categoria;
+     etiquetas e valor na última linha */
+  .conta-item.conta-grade {
+    display: grid;
+    grid-template-columns: 22px 36px minmax(0, 1fr) auto;
+    grid-template-rows: 1.35rem 1.1rem 1.45rem;
+    column-gap: 0.75rem; row-gap: 0.2rem;
+    align-items: center;
+  }
+  .conta-grade .conta-check { grid-column: 1; grid-row: 1 / 4; margin-top: 0; align-self: center; }
+  .conta-grade .conta-cat-icon { grid-column: 2; grid-row: 1 / 4; margin-top: 0; align-self: center; }
+  .conta-grade .conta-desc { grid-column: 3 / 5; grid-row: 1; margin-bottom: 0; }
+  .conta-grade .conta-amount { grid-column: 4; grid-row: 3; text-align: right; align-self: center; }
+  .conta-grade .conta-meta { grid-column: 3 / 5; grid-row: 2; display: flex; min-width: 0; }
+  .conta-grade .conta-dia { flex-shrink: 0; color: var(--text); }
+  .conta-grade .conta-cat { overflow: hidden; text-overflow: ellipsis; }
+  .conta-grade .conta-cat::before { content: '·'; margin: 0 0.4em; }
+  .conta-grade .conta-tags { grid-column: 3; grid-row: 3; display: flex; gap: 4px; overflow: hidden; white-space: nowrap; }
+  .conta-grade .conta-tags > * { flex-shrink: 0; }
+  .conta-grade .rec-badge { letter-spacing: 0.3px; padding: 2px 5px; }
+  @media (max-width: 359px) {   /* celulares bem estreitos: menos espaço entre as colunas */
+    .conta-item.conta-grade { grid-template-columns: 20px 30px minmax(0, 1fr) auto; column-gap: 0.45rem; }
+    .conta-grade .conta-cat-icon { width: 30px; height: 30px; font-size: 0.95rem; }
+    .conta-grade .conta-check { width: 20px; height: 20px; }
+    .conta-grade .conta-amount { font-size: 0.9rem; }
+  }
+
   .pin-dot {
     width: 14px; height: 14px;
     border-radius: 50%;
