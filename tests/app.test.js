@@ -341,6 +341,48 @@ test('apagar tudo pode ser desfeito', async () => {
   assert.equal(await page.evaluate(() => transactions[0].desc), 'Guardar');
 });
 
+// ─── Orçamento por categoria ──────────────────────────────────────
+
+test('orçamento: define limite, mostra progresso, avisa em 80% e ao estourar, sincroniza', async () => {
+  const conta = await cadastrar();
+  await seed({ txs: [tx({ desc: 'Mercado', amount: 70, category: 'Outros' })] });
+  // Sem limites: mostra o convite para definir
+  assert.ok(await page.isVisible('#orcamentoVazio'));
+  await page.click('#orcamentoCard .orc-editar');
+  const campo = page.locator('.orc-campo', { hasText: 'Outros' }).locator('input');
+  await campo.fill('100');
+  await page.click('#orcamentoSalvar');
+  // Definir o limite não dispara aviso; o quadro mostra 70%
+  await wait(200);
+  assert.equal(await page.isVisible('#dialogoApp.visivel'), false);
+  assert.match(await page.innerText('#orcamentoLista'), /70%[\s\S]*R\$\s?70,00 de R\$\s?100,00/);
+
+  // Lançar mais 15 → 85%: aviso de "quase no limite"
+  await page.evaluate(async () => { transactions.push({ id: 1, desc: 'Padaria', amount: 15, category: 'Outros', type: 'expense', recurrence: 'once',
+    year: currentDate.getFullYear(), month: currentDate.getMonth(), date: new Date().toISOString().slice(0, 10) }); await save(); await updateAll(); });
+  await page.waitForSelector('#dialogoApp.visivel');
+  assert.match(await page.innerText('#dialogoTitulo'), /quase no limite/);
+  await responderDialogo();
+  // Mais 30 → 115%: "estourado"; trocar de mês e voltar não repete o aviso
+  await page.evaluate(async () => { transactions.push({ id: 2, desc: 'Feira', amount: 30, category: 'Outros', type: 'expense', recurrence: 'once',
+    year: currentDate.getFullYear(), month: currentDate.getMonth(), date: new Date().toISOString().slice(0, 10) }); await save(); await updateAll(); });
+  await page.waitForSelector('#dialogoApp.visivel');
+  assert.match(await page.innerText('#dialogoTitulo'), /estourado/);
+  await responderDialogo();
+  await page.evaluate(async () => { await changeMonth(-1); await changeMonth(1); });
+  await wait(200);
+  assert.equal(await page.isVisible('#dialogoApp.visivel'), false);
+  assert.match(await page.innerText('#orcamentoBadge'), /1 estourado/i);
+
+  // Outro aparelho vê o mesmo limite (salvo na nuvem) e o backup inclui os orçamentos
+  await sincronizado();
+  const outro = await novoAparelho();
+  await entrar(outro.p, conta.email, conta.senha);
+  assert.deepEqual(await outro.p.evaluate(() => orcamentos), { Outros: 100 });
+  assert.deepEqual(await outro.p.evaluate(() => buildBackupObject().orcamentos), { Outros: 100 });
+  await outro.c.close();
+});
+
 // ─── PWA ──────────────────────────────────────────────────────────
 
 test('service worker lista todos os arquivos do app (para abrir offline)', () => {

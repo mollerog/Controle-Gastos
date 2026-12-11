@@ -38,6 +38,7 @@ const KEYS = Object.freeze({
   pag:        'financa_pag',
   fut:        'financa_fut',
   cats:       'financa_cats',
+  orc:        'financa_orc',
   theme:      'financa_theme',
   safety:     'financa_safety_backup',
   pinLegacy:  'financa_pin',
@@ -60,4 +61,5 @@ let dismissedBanners = [];
 let pagamentos = {}; // { transactionId: true } — despesas marcadas como pagas
 let futurasConf = {}; // { transactionId: true } — entradas futuras confirmadas
 let customCategories = { income: [], expense: [] }; // categorias personalizadas
+let orcamentos = {}; // { categoria: limite mensal } — orçamento por categoria de despesa
 let donutChart, barChart, incomeDonutChart;

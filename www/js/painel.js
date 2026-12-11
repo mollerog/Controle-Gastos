@@ -782,6 +782,8 @@ async function updateAll() {
   updateSaldoLine();
   updateComparativo();
   updateProjecao();
+  renderOrcamentos();
+  verificarAlertasOrcamento();
   renderContas();
   renderFuturas();
   renderRecurrents();

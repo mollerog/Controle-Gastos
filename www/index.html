@@ -111,6 +111,19 @@
     </div>
   </div>
 
+  <div class="chart-card orc-card" id="orcamentoCard">
+    <div class="orc-topo">
+      <h2 style="margin-bottom:0">Orçamentos</h2>
+      <span id="orcamentoBadge" class="orc-badge" style="display:none"></span>
+      <button class="orc-editar" onclick="abrirOrcamentos()">Editar</button>
+    </div>
+    <div id="orcamentoVazio" class="orc-vazio">
+      Defina um limite por categoria e o app avisa quando chegar em 80% e quando passar do limite.
+      <button class="orc-botao" style="margin-top:0.75rem" onclick="abrirOrcamentos()">Definir orçamentos</button>
+    </div>
+    <div id="orcamentoLista" class="orc-lista"></div>
+  </div>
+
   <div class="main-grid">
     <div class="sidebar" style="grid-column:1/-1;display:flex;flex-direction:column">
       <!-- Pizza de receitas -->
@@ -466,6 +479,16 @@
 </div>
 
 <!-- Edit Modal -->
+<div id="orcamentoModal" class="modal-overlay" style="display:none" onclick="fecharOrcamentos(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="fecharOrcamentos()">✕</button>
+    <h3>🎯 Orçamento por categoria</h3>
+    <p class="orc-ajuda">Limite de gasto por mês. Deixe em branco para não ter limite.</p>
+    <div id="orcamentoCampos" class="orc-campos"></div>
+    <button class="orc-botao" id="orcamentoSalvar" onclick="salvarOrcamentos()">Salvar orçamentos</button>
+  </div>
+</div>
+
 <div id="editModal" class="modal-overlay" style="display:none" onclick="closeEditModal(event)">
   <div class="modal">
     <button class="modal-close" onclick="closeEditModal()">✕</button>
@@ -960,6 +983,7 @@
 <script src="js/transacoes.js"></script>
 <script src="js/listas.js"></script>
 <script src="js/painel.js"></script>
+<script src="js/orcamentos.js"></script>
 <script src="js/pin.js"></script>
 <script src="js/conta.js"></script>
 <script src="js/inicio.js"></script>

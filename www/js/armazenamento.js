@@ -25,13 +25,14 @@ async function storageSet(key, value) {
 }
 
 async function loadData() {
-  const [txRaw, recRaw, disRaw, pagRaw, futRaw, catRaw] = await Promise.all([
+  const [txRaw, recRaw, disRaw, pagRaw, futRaw, catRaw, orcRaw] = await Promise.all([
     storageGet(KEYS.txs),
     storageGet(KEYS.rec),
     storageGet(KEYS.dismissed),
     storageGet(KEYS.pag),
     storageGet(KEYS.fut),
-    storageGet(KEYS.cats)
+    storageGet(KEYS.cats),
+    storageGet(KEYS.orc)
   ]);
   transactions      = JSON.parse(txRaw  || '[]');
   recurrents        = JSON.parse(recRaw || '[]');
@@ -39,6 +40,7 @@ async function loadData() {
   pagamentos        = JSON.parse(pagRaw || '{}');
   futurasConf       = JSON.parse(futRaw || '{}');
   customCategories  = JSON.parse(catRaw || '{"income":[],"expense":[]}');
+  orcamentos        = JSON.parse(orcRaw || '{}');
 
   // Migrate old fixed recurrents that don't have a createdYear
   const now = new Date();

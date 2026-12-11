@@ -586,7 +586,7 @@
   }
   .cat-delete-btn:hover { color: var(--expense); }
 
-  .btn-add {
+  .btn-add, .orc-botao {
     width: 100%;
     padding: 0.75rem;
     background: var(--accent);
@@ -603,7 +603,7 @@
     margin-top: 0.5rem;
   }
 
-  .btn-add:hover {
+  .btn-add:hover, .orc-botao:hover {
     background: #d4ff40;
     transform: translateY(-1px);
     box-shadow: 0 4px 20px rgba(200,241,53,0.3);
@@ -1588,3 +1588,35 @@
 .dialogo-btn.principal.perigo { background: var(--expense); border-color: var(--expense); color: #fff; }
 body.light .dialogo-btn.principal { background: #5a8c00; border-color: #5a8c00; color: #fff; }
 body.light .dialogo-btn.principal.perigo { background: var(--expense); border-color: var(--expense); }
+
+/* ─── Orçamento por categoria ───────────────────────────────────── */
+.orc-card { margin-bottom: 1rem; }
+.orc-topo { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+.orc-topo h2 { flex: 1; }
+.orc-badge { font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 1px; text-transform: uppercase;
+  padding: 0.2rem 0.5rem; border-radius: 20px; color: var(--expense); background: rgba(255,92,92,0.12); border: 1px solid rgba(255,92,92,0.3); }
+.orc-editar { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; padding: 0.3rem 0.7rem;
+  font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.orc-vazio { font-size: 0.72rem; color: var(--muted); line-height: 1.5; }
+.orc-lista { display: flex; flex-direction: column; gap: 0.9rem; }
+.orc-lista:empty { display: none; }
+.orc-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.orc-nome { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.orc-pct { font-family: 'Fraunces', serif; font-weight: 600; font-size: 0.95rem; }
+.orc-barra { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; margin: 0.35rem 0; }
+.orc-barra > div { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+.orc-valores { font-size: 0.65rem; color: var(--muted); letter-spacing: 0; flex-wrap: wrap; row-gap: 0; }
+.orc-valores > span { white-space: nowrap; }
+.orc-item.ok .orc-barra > div { background: var(--income); }
+.orc-item.ok .orc-pct { color: var(--income); }
+.orc-item.alerta .orc-barra > div { background: #ffaa00; }
+.orc-item.alerta .orc-pct, .orc-item.alerta .orc-resto { color: #ffaa00; }
+.orc-item.estourou .orc-barra > div { background: var(--expense); }
+.orc-item.estourou .orc-pct, .orc-item.estourou .orc-resto { color: var(--expense); }
+.orc-ajuda { font-size: 0.7rem; color: var(--muted); margin: -0.25rem 0 1rem; }
+.orc-campos { display: flex; flex-direction: column; gap: 0.6rem; max-height: 55vh; overflow-y: auto; margin-bottom: 1rem; }
+.orc-campo { display: flex; align-items: center; gap: 0.75rem; }
+.orc-campo-nome { flex: 1; min-width: 0; font-size: 0.8rem; }
+.orc-campo-nome small { display: block; font-size: 0.6rem; color: var(--muted); letter-spacing: 0; margin-top: 2px; }
+.orc-campo input { width: 6.5rem; flex-shrink: 0; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 0.5rem 0.6rem; color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.8rem; text-align: right; }

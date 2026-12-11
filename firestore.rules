@@ -28,7 +28,7 @@ service cloud.firestore {
       match /dados/{chave} {
         allow read, delete: if dono();
         allow create, update: if dono()
-          && chave in ['financa_rec', 'financa_dismissed', 'financa_pag', 'financa_fut', 'financa_cats']
+          && chave in ['financa_rec', 'financa_dismissed', 'financa_pag', 'financa_fut', 'financa_cats', 'financa_orc']
           && textoValido('valor');
       }
     }

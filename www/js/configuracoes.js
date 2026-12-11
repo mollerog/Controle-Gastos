@@ -101,6 +101,7 @@ async function resetAllData() {
   pagamentos       = {};
   futurasConf      = {};
   customCategories = { income: [], expense: [] };
+  orcamentos       = {};
   await Promise.all([
     storageSet(KEYS.txs,       '[]'),
     storageSet(KEYS.rec,       '[]'),
@@ -108,6 +109,7 @@ async function resetAllData() {
     storageSet(KEYS.pag,       '{}'),
     storageSet(KEYS.fut,       '{}'),
     storageSet(KEYS.cats,      '{"income":[],"expense":[]}'),
+    storageSet(KEYS.orc,       '{}'),
   ]);
   document.getElementById('settingsModal').style.display = 'none';
   await updateAll();
@@ -302,6 +304,7 @@ function buildBackupObject() {
     pagamentos,
     futurasConf,
     dismissedBanners,
+    orcamentos,
     theme: document.body.classList.contains('light') ? 'light' : 'dark'
   };
 }
@@ -313,6 +316,7 @@ async function applyBackupData(data) {
   pagamentos         = data.pagamentos         || {};
   futurasConf        = data.futurasConf        || {};
   dismissedBanners   = data.dismissedBanners   || [];
+  orcamentos         = data.orcamentos         || {};
   await Promise.all([
     storageSet(KEYS.txs,       JSON.stringify(transactions)),
     storageSet(KEYS.rec,       JSON.stringify(recurrents)),
@@ -320,8 +324,10 @@ async function applyBackupData(data) {
     storageSet(KEYS.pag,       JSON.stringify(pagamentos)),
     storageSet(KEYS.fut,       JSON.stringify(futurasConf)),
     storageSet(KEYS.dismissed, JSON.stringify(dismissedBanners)),
+    storageSet(KEYS.orc,       JSON.stringify(orcamentos)),
   ]);
   if (data.theme) applyTheme(data.theme);
+  _orcReferencia = { mes: null, niveis: {} };   // restaurar backup não dispara aviso de orçamento
 }
 
 // Cópia de segurança automática antes de ações que substituem/apagam tudo

@@ -16,7 +16,7 @@ Caminho já disponível no app: no APK, **Exportar backup completo** → no app 
 **Importar backup**. Os dados vão para a nuvem da conta.
 
 - [x] Migração testada com o backup real do APK (255 lançamentos) — exportar do APK funciona e a importação vai inteira para a nuvem.
-- [ ] Planejar como orientar os usuários (e o que fazer se algo der errado).
+- [x] Todos os usuários do APK migrados (dez/2026).
 - [ ] Ver se vale uma tela de "importar dados do aparelho" mais guiada.
 
 ## APK (pausado)
@@ -26,7 +26,7 @@ Caminho já disponível no app: no APK, **Exportar backup completo** → no app 
 
 ## Próximas melhorias planejadas
 
-- [ ] Orçamento por categoria com alerta (ex.: aviso ao atingir 80%)
+- [x] Orçamento por categoria com alerta (aviso em 80% e ao passar do limite)
 - [ ] Regras de categorização automática por palavra-chave
 - [ ] Importar extrato do banco (CSV) sem duplicar lançamentos
 - [ ] Guardar valores em centavos (evitar erros de arredondamento)

@@ -32,7 +32,7 @@ if (usandoEmulador) {
 
 // Chaves guardadas na nuvem (o resto — tema, PIN — fica só no aparelho)
 const CHAVE_TXS = 'financa_txs';
-const CHAVES_DADOS = ['financa_rec', 'financa_dismissed', 'financa_pag', 'financa_fut', 'financa_cats'];
+const CHAVES_DADOS = ['financa_rec', 'financa_dismissed', 'financa_pag', 'financa_fut', 'financa_cats', 'financa_orc'];
 
 let uid = null;
 const cache = {};          // chave → string JSON (o que o app lê)
