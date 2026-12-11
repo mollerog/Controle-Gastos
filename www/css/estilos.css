@@ -1621,4 +1621,7 @@ body.light .dialogo-btn.principal.perigo { background: var(--expense); border-co
 .orc-campo input { width: 6.5rem; flex-shrink: 0; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
   padding: 0.5rem 0.6rem; color: var(--text); font-family: 'DM Mono', monospace; font-size: 0.8rem; text-align: right; }
 
-.link-privacidade { display: block; text-align: center; margin-top: 0.85rem; font-size: 0.62rem; letter-spacing: 1px; color: var(--muted); text-decoration: underline; }
+.links-legais { text-align: center; margin-top: 0.85rem; font-size: 0.62rem; letter-spacing: 1px; color: var(--muted); }
+.links-legais a { color: var(--muted); text-decoration: underline; }
+.login-aceite { margin-top: 0.6rem; font-size: 0.62rem; line-height: 1.5; color: var(--muted); text-align: center; }
+.login-aceite a { color: var(--accent); }

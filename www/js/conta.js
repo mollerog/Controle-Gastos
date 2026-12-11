@@ -31,6 +31,7 @@ function loginModo(modo) {
   document.getElementById('loginBotao').textContent = botoes[modo];
   document.getElementById('loginSenhaGrupo').style.display  = modo === 'recuperar' ? 'none' : '';
   document.getElementById('loginSenha2Grupo').style.display = modo === 'cadastrar' ? '' : 'none';
+  document.getElementById('loginAceite').style.display      = modo === 'cadastrar' ? '' : 'none';
   document.getElementById('loginSenha').autocomplete = modo === 'cadastrar' ? 'new-password' : 'current-password';
   document.getElementById('loginTrocaModo').textContent = modo === 'entrar' ? 'Criar conta' : 'Já tenho conta';
   document.getElementById('loginEsqueci').style.visibility = modo === 'recuperar' ? 'hidden' : 'visible';

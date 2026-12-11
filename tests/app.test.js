@@ -393,6 +393,21 @@ test('política de privacidade abre pela tela de login e volta ao app', async ()
   await page.waitForSelector('#loginForm', { state: 'visible' });
 });
 
+test('termos de uso abrem pela tela de login e o aviso de aceite aparece só ao criar conta', async () => {
+  await page.waitForSelector('#loginForm', { state: 'visible' });
+  assert.equal(await page.isVisible('#loginAceite'), false);
+  await page.click('#loginTrocaModo');
+  assert.equal(await page.isVisible('#loginAceite'), true);
+  await page.click('#loginTrocaModo');
+  assert.equal(await page.isVisible('#loginAceite'), false);
+  await page.click('#loginScreen .link-termos');
+  await page.waitForSelector('h1');
+  assert.match(await page.innerText('h1'), /Termos de uso/);
+  assert.match(await page.innerText('main'), /não é instituição financeira/i);
+  await page.click('.voltar >> nth=0');
+  await page.waitForSelector('#loginForm', { state: 'visible' });
+});
+
 // ─── PWA ──────────────────────────────────────────────────────────
 
 test('service worker lista todos os arquivos do app (para abrir offline)', () => {

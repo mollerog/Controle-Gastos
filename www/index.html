@@ -708,7 +708,7 @@
             Sair
           </button>
         </div>
-        <a href="privacidade.html" class="link-privacidade">Política de privacidade</a>
+        <div class="links-legais"><a href="termos.html" class="link-termos">Termos de uso</a> · <a href="privacidade.html" class="link-privacidade">Política de privacidade</a></div>
       </div>
 
       <!-- Segurança -->
@@ -791,7 +791,8 @@
       <button type="button" id="loginTrocaModo" onclick="loginModo(loginModoAtual === 'entrar' ? 'cadastrar' : 'entrar')">Criar conta</button>
       <button type="button" id="loginEsqueci" onclick="loginModo('recuperar')">Esqueci a senha</button>
     </div>
-    <a href="privacidade.html" class="link-privacidade">Política de privacidade</a>
+    <div id="loginAceite" class="login-aceite" style="display:none">Ao criar a conta, você concorda com os <a href="termos.html">Termos de uso</a> e a <a href="privacidade.html">Política de privacidade</a>.</div>
+    <div class="links-legais"><a href="termos.html" class="link-termos">Termos de uso</a> · <a href="privacidade.html" class="link-privacidade">Política de privacidade</a></div>
     <div id="loginAvisoEmulador" class="login-msg info" style="display:none">Modo de desenvolvimento: usando emuladores locais do Firebase.</div>
   </form>
   <div class="login-carregando" aria-live="polite">
