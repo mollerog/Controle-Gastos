@@ -20,6 +20,7 @@ const ARQUIVOS = [
   'js/listas.js',
   'js/painel.js',
   'js/orcamentos.js',
+  'privacidade.html',
   'js/pin.js',
   'js/conta.js',
   'js/inicio.js',

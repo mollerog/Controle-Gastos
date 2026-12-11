@@ -32,3 +32,6 @@ Caminho já disponível no app: no APK, **Exportar backup completo** → no app 
 - [ ] Guardar valores em centavos (evitar erros de arredondamento)
 - [ ] Objetivos / metas de economia
 - [ ] Firebase App Check (dificulta uso da API por scripts fora do app)
+- [x] Política de privacidade (www/privacidade.html), com link no login e em Configurações → Conta
+- [ ] Botão "Excluir minha conta" no app (hoje a exclusão é pedida por e-mail, prazo de 15 dias na política)
+- [ ] Antes de vender para clientes: identificar o controlador na política (nome ou CNPJ) e revisar com advogado

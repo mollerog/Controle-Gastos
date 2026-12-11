@@ -383,6 +383,16 @@ test('orçamento: define limite, mostra progresso, avisa em 80% e ao estourar, s
   await outro.c.close();
 });
 
+test('política de privacidade abre pela tela de login e volta ao app', async () => {
+  await page.waitForSelector('#loginForm', { state: 'visible' });
+  await page.click('#loginScreen .link-privacidade');
+  await page.waitForSelector('h1');
+  assert.match(await page.innerText('h1'), /Política de privacidade/);
+  assert.match(await page.innerText('main'), /Seus direitos/);
+  await page.click('.voltar >> nth=0');
+  await page.waitForSelector('#loginForm', { state: 'visible' });
+});
+
 // ─── PWA ──────────────────────────────────────────────────────────
 
 test('service worker lista todos os arquivos do app (para abrir offline)', () => {
