@@ -26,3 +26,4 @@ ui-debug.log
 # Chaves de conta de serviço (nunca versionar)
 *-firebase-adminsdk-*.json
 conta-servico*.json
+previa-design/
