@@ -387,18 +387,38 @@ test('orçamento: define limite, mostra progresso, avisa em 80% e ao estourar, s
 async function docsNaNuvem(uid) {
   const base = `http://localhost:8080/v1/projects/demo-controle-gastos/databases/(default)/documents/usuarios/${uid}`;
   let total = 0;
-  for (const sub of ['meses', 'dados']) {
+  for (const sub of ['meses', 'dados', 'banco', 'banco_mov']) {
     const r = await fetch(`${base}/${sub}`, { headers: { Authorization: 'Bearer owner' } });
     total += ((await r.json()).documents || []).length;
   }
   return total;
 }
 
+// Grava direto no emulador (como a sincronização do banco faz, com credencial de administrador)
+async function gravarComoAdmin(caminho, campos) {
+  const url = `http://localhost:8080/v1/projects/demo-controle-gastos/databases/(default)/documents/${caminho}`;
+  const fields = Object.fromEntries(Object.entries(campos).map(([k, v]) => [k, { stringValue: v }]));
+  const r = await fetch(url, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'content-type': 'application/json' }, body: JSON.stringify({ fields }) });
+  assert.equal(r.status, 200);
+}
+
+test('dados do banco gravados pela sincronização chegam ao app (só leitura)', async () => {
+  await cadastrar();
+  const uid = await page.evaluate(() => Nuvem.uid);
+  await gravarComoAdmin(`usuarios/${uid}/banco/resumo`, { json: JSON.stringify({ atualizadoEm: 'x', contas: [{ id: 'c1', tipo: 'cartao', nome: 'Cartão X' }], faturas: [] }) });
+  await gravarComoAdmin(`usuarios/${uid}/banco_mov/2026-12`, { json: JSON.stringify([{ id: 'm1', valor: -10 }, { id: 'm2', valor: 20 }]) });
+  await reload();
+  const b = await page.evaluate(() => ({ contas: Nuvem.banco.resumo?.contas?.length, movs: Nuvem.banco.movimentos.length }));
+  assert.deepEqual(b, { contas: 1, movs: 2 });
+});
+
 test('excluir minha conta: senha errada não apaga nada; senha certa apaga dados e login', async () => {
   const conta = await cadastrar();
   await seed({ txs: [tx({ desc: 'vai sumir' })], recs: [fixa()] });
   const uid = await page.evaluate(() => Nuvem.uid);
-  assert.ok(await docsNaNuvem(uid) >= 2);
+  await gravarComoAdmin(`usuarios/${uid}/banco/resumo`, { json: '{}' });
+  await gravarComoAdmin(`usuarios/${uid}/banco_mov/2026-12`, { json: '[]' });
+  assert.ok(await docsNaNuvem(uid) >= 4);
 
   await page.evaluate(() => openSettings()); await wait(200);
   // Cancelar no primeiro aviso não faz nada

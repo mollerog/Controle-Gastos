@@ -24,6 +24,16 @@ service cloud.firestore {
           && textoValido('txs');
       }
 
+      // Dados do banco (Open Finance), gravados só pela sincronização (GitHub Actions, com
+      // credencial de administrador, que ignora estas regras). O app apenas lê — e pode apagar
+      // ao excluir a conta.
+      match /banco/{documento} {
+        allow read, delete: if dono();
+      }
+      match /banco_mov/{mes} {
+        allow read, delete: if dono();
+      }
+
       // Demais dados: recorrentes, categorias, pagamentos…
       match /dados/{chave} {
         allow read, delete: if dono();

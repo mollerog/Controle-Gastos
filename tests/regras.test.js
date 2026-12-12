@@ -59,3 +59,18 @@ test('formato inválido é recusado', async () => {
   await assertFails(setDoc(doc(ana(), 'usuarios/ana/dados/qualquer'), dado));              // chave desconhecida
   await assertFails(setDoc(doc(ana(), 'usuarios/ana/dados/financa_rec'), { valor: 'x'.repeat(900001) })); // grande demais
 });
+
+test('dados do banco: o dono só lê (e apaga); ninguém grava pelo app; outro usuário não lê', async () => {
+  await env.withSecurityRulesDisabled(async c => {
+    await setDoc(doc(c.firestore(), 'usuarios/ana/banco/resumo'), { json: '{}' });
+    await setDoc(doc(c.firestore(), 'usuarios/ana/banco_mov/2026-12'), { json: '[]' });
+  });
+  await assertSucceeds(getDoc(doc(ana(), 'usuarios/ana/banco/resumo')));
+  await assertSucceeds(getDocs(collection(ana(), 'usuarios/ana/banco_mov')));
+  await assertFails(setDoc(doc(ana(), 'usuarios/ana/banco/resumo'), { json: '{"x":1}' }));
+  await assertFails(setDoc(doc(ana(), 'usuarios/ana/banco_mov/2026-11'), { json: '[]' }));
+  await assertFails(getDoc(doc(beto(), 'usuarios/ana/banco/resumo')));
+  await assertFails(getDocs(collection(beto(), 'usuarios/ana/banco_mov')));
+  await assertFails(getDoc(doc(anonimo(), 'usuarios/ana/banco/resumo')));
+  await assertSucceeds(deleteDoc(doc(ana(), 'usuarios/ana/banco_mov/2026-12')));
+});

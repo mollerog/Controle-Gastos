@@ -36,7 +36,9 @@ const CHAVE_TXS = 'financa_txs';
 const CHAVES_DADOS = ['financa_rec', 'financa_dismissed', 'financa_pag', 'financa_fut', 'financa_cats', 'financa_orc'];
 
 let uid = null;
-const cache = {};          // chave → string JSON (o que o app lê)
+const cache = {};
+// Dados do banco (Open Finance), gravados pela sincronização; o app só lê.
+let banco = { resumo: null, movimentos: [] };          // chave → string JSON (o que o app lê)
 let mesesEnviados = {};    // 'AAAA-MM' → string JSON já gravada (para enviar só o que mudou)
 let pendentes = 0;
 
@@ -72,10 +74,17 @@ function chaveMes(t) {
 
 async function carregarTudo() {
   const base = `usuarios/${uid}`;
-  const [meses, dados] = await comPrazo(Promise.all([
+  const [meses, dados, bancoDocs, bancoMov] = await comPrazo(Promise.all([
     getDocs(collection(db, `${base}/meses`)),
     getDocs(collection(db, `${base}/dados`)),
+    getDocs(collection(db, `${base}/banco`)).catch(() => null),
+    getDocs(collection(db, `${base}/banco_mov`)).catch(() => null),
   ]), 25000);
+  banco = { resumo: null, movimentos: [] };
+  try {
+    bancoDocs?.forEach(d => { if (d.id === 'resumo') banco.resumo = JSON.parse(d.data().json || 'null'); });
+    bancoMov?.forEach(d => { banco.movimentos.push(...JSON.parse(d.data().json || '[]')); });
+  } catch (e) { console.error('Dados do banco ilegíveis', e); banco = { resumo: null, movimentos: [] }; }
   mesesEnviados = {};
   let txs = [];
   meses.forEach(d => {
@@ -126,6 +135,8 @@ window.Nuvem = {
   chavesNaNuvem: [CHAVE_TXS, ...CHAVES_DADOS],
   get email() { return auth.currentUser?.email || null; },
   get uid() { return uid; },
+  // { resumo: {atualizadoEm, contas[], faturas[]} | null, movimentos: [] } — vazio se não há banco conectado
+  get banco() { return banco; },
   get pendentes() { return pendentes; },
 
   // cb(usuario|null) — chamado ao abrir o app e a cada login/logout
@@ -157,13 +168,16 @@ window.Nuvem = {
     if (!user) throw new Error('Sem usuário logado');
     await comPrazo(reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, senha)), 20000);
     const base = `usuarios/${user.uid}`;
-    const [meses, dados] = await comPrazo(Promise.all([
+    const [meses, dados, bancoDocs, bancoMov] = await comPrazo(Promise.all([
       getDocsFromServer(collection(db, `${base}/meses`)),
       getDocsFromServer(collection(db, `${base}/dados`)),
+      getDocsFromServer(collection(db, `${base}/banco`)),
+      getDocsFromServer(collection(db, `${base}/banco_mov`)),
     ]), 25000);
     // Inclui também o que ainda pode estar a caminho do servidor (gravações pendentes)
     const caminhos = new Set([
       ...meses.docs.map(d => d.ref.path), ...dados.docs.map(d => d.ref.path),
+      ...bancoDocs.docs.map(d => d.ref.path), ...bancoMov.docs.map(d => d.ref.path),
       ...Object.keys(mesesEnviados).map(m => `${base}/meses/${m}`),
       ...CHAVES_DADOS.map(k => `${base}/dados/${k}`),
     ]);
