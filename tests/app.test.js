@@ -461,6 +461,29 @@ test('termos de uso abrem pela tela de login e o aviso de aceite aparece só ao 
   await page.waitForSelector('#loginForm', { state: 'visible' });
 });
 
+test('trocar de aba nunca deixa a página mais larga que a tela (sem "tremida")', async () => {
+  await cadastrar();
+  const larguras = [];
+  for (const i of [5, 1, 4, 2, 3, 1, 5]) {
+    await page.click(`.tabs button:nth-child(${i})`);
+    // mede a largura durante toda a animação de entrada
+    larguras.push(await page.evaluate(() => new Promise(ok => {
+      let max = 0; const fim = performance.now() + 600;
+      (function medir() {
+        max = Math.max(max, document.documentElement.scrollWidth - window.innerWidth);
+        performance.now() < fim ? requestAnimationFrame(medir) : ok(max);
+      })();
+    })));
+  }
+  assert.deepEqual(larguras, larguras.map(() => 0), 'a página ficou mais larga que a tela durante a troca de aba');
+});
+
+test('puxar a tela para baixo não recarrega o app (overscroll desligado)', async () => {
+  await cadastrar();
+  const v = await page.evaluate(() => [getComputedStyle(document.documentElement).overscrollBehaviorY, getComputedStyle(document.body).overscrollBehaviorY]);
+  assert.deepEqual(v, ['none', 'none']);
+});
+
 // ─── PWA ──────────────────────────────────────────────────────────
 
 test('service worker lista todos os arquivos do app (para abrir offline)', () => {

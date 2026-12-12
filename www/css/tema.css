@@ -481,3 +481,11 @@ body.light .summary:has(> .card.balance.negative), body.light .summary:has(> .ca
   box-shadow: 0 20px 40px -24px rgba(217, 58, 58, 0.35);
 }
 .summary { transition: background 0.4s, box-shadow 0.4s; }
+
+/* A tela que entra deslizando nunca pode alargar a página (causava a "tremida" do
+   cabeçalho e da barra de abas no Android). clip corta sem criar barra de rolagem. */
+html { overflow-x: hidden; }
+@supports (overflow: clip) { html, body, .tab-panel { overflow-x: clip; } }
+
+/* Desliga o "puxar para atualizar" do Chrome (e o esticão no fim da rolagem) */
+html, body { overscroll-behavior-y: none; }
