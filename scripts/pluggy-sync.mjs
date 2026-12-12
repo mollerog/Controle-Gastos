@@ -42,7 +42,10 @@ async function get(caminho) {
     if (res.status === 200) return res.json();
     if ((res.status === 429 || res.status >= 500) && tentativa < 4) { await new Promise(r => setTimeout(r, 2000 * tentativa)); continue; }
     const corpo = await res.json().catch(() => null);
-    throw new Error(`HTTP ${res.status}${corpo?.code ? ' ' + corpo.code : ''}`);
+    // A mensagem da Pluggy descreve o erro (ex.: período não permitido); não contém dados da pessoa
+    const erro = new Error(`HTTP ${res.status}${corpo?.code ? ' ' + corpo.code : ''}${corpo?.message ? ' — ' + String(corpo.message).slice(0, 160) : ''}`);
+    erro.status = res.status;
+    throw erro;
   }
 }
 
@@ -59,8 +62,24 @@ async function transacoes(accountId, dateFrom, dateTo) {
 
 const hoje = new Date();
 const dateTo = hoje.toISOString().slice(0, 10);
-const inicio = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - MESES_PARA_TRAS, 1));
-const dateFrom = inicio.toISOString().slice(0, 10);
+// Períodos tentados, do maior para o menor: o plano pessoal pode limitar quanto tempo para trás dá para ler
+const iso = d => d.toISOString().slice(0, 10);
+const opcoesDeInicio = [...new Set([
+  ...[MESES_PARA_TRAS, 3, 2].filter(n => n <= MESES_PARA_TRAS).map(n => iso(new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - n, 1)))),
+  iso(new Date(hoje.getTime() - 89 * 864e5)), iso(new Date(hoje.getTime() - 59 * 864e5)),
+])];
+let dateFrom = opcoesDeInicio[0];
+async function transacoesComRecuo(accountId) {
+  while (true) {
+    try { return await transacoes(accountId, dateFrom, dateTo); }
+    catch (e) {
+      const proxima = opcoesDeInicio[opcoesDeInicio.indexOf(dateFrom) + 1];
+      if (e.status !== 400 || !proxima) throw e;
+      console.log(`  período a partir de ${dateFrom} recusado (${e.message}); tentando a partir de ${proxima}`);
+      dateFrom = proxima;
+    }
+  }
+}
 
 const contas = [], faturas = [], movimentos = [];
 for (const [i, itemId] of itens.entries()) {
@@ -72,7 +91,7 @@ for (const [i, itemId] of itens.entries()) {
     const conta = converterConta(bruta, bancoDoItem);
     conta.statusItem = item.status || null;
     contas.push(conta);
-    const txs = await transacoes(bruta.id, dateFrom, dateTo);
+    const txs = await transacoesComRecuo(bruta.id);
     movimentos.push(...txs.map(t => converterMovimento(t, conta)));
     if (conta.tipo === 'cartao') {
       const fs = (await get('/bills?accountId=' + encodeURIComponent(bruta.id))).results ?? [];
