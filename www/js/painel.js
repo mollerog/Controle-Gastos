@@ -790,5 +790,6 @@ async function updateAll() {
   renderContas();
   renderFuturas();
   renderRecurrents();
+  renderCarteira();
   updatePendingAlert();
 }

@@ -253,8 +253,10 @@ test('receita futura não confirmada fica fora do saldo, mas aparece em A Recebe
   await seed({ txs: [tx({ type: 'income', amount: 1000, desc: 'Salário' }), tx({ type: 'income', amount: 777, desc: 'Freela futuro', futura: true, category: 'Salário' })] });
   assert.deepEqual(await page.evaluate(() => getMonthTransactions().map(t => t.desc)), ['Salário']);
   assert.deepEqual((await page.evaluate(() => getMonthTransactionsIncludingFutura().map(t => t.desc))).sort(), ['Freela futuro', 'Salário']);
-  await page.click('.tabs button:nth-child(5)'); await wait(200);
+  await page.click('#abaMais'); await page.click('#maisReceber'); await wait(200);
   assert.ok((await page.innerText('#tab-futuras')).includes('Freela futuro'));
+  assert.equal(await page.textContent('#abaMais span'), 'A receber');
+  assert.equal(await page.isVisible('#menuMais'), false);
 });
 
 test('exporta CSV e backup', async () => {
@@ -410,6 +412,64 @@ test('dados do banco gravados pela sincronização chegam ao app (só leitura)',
   await reload();
   const b = await page.evaluate(() => ({ contas: Nuvem.banco.resumo?.contas?.length, movs: Nuvem.banco.movimentos.length }));
   assert.deepEqual(b, { contas: 1, movs: 2 });
+});
+
+test('Carteira: cartão com faturas (fechada e atual) e conta corrente do mês', async () => {
+  await cadastrar();
+  const uid = await page.evaluate(() => Nuvem.uid);
+  const mes = await page.evaluate(() => currentMonthKey());
+  const evil = '<img src=x onerror="window.__pwned=1">';
+  const resumo = {
+    atualizadoEm: new Date().toISOString(), desde: mes + '-01',
+    contas: [
+      { id: 'k1', tipo: 'cartao', nome: 'Ultravioleta', banco: 'Nubank', final: '1234', bandeira: 'MASTERCARD', limite: 5000, disponivel: 3800, fechamento: '2099-01-05', vencimento: '2099-01-12' },
+      { id: 'cc', tipo: 'conta', nome: 'Conta corrente', banco: 'Nubank', saldo: 1500.5 },
+    ],
+    faturas: [{ id: 'f1', conta: 'k1', fechamento: '2099-01-01', vencimento: '2099-01-10', total: 300, minimo: 45, pago: 0 }],
+  };
+  const movs = [
+    { id: 'a', conta: 'k1', tipoConta: 'cartao', data: mes + '-03', desc: 'Mercado ' + evil, valor: 200, cat: 'Groceries', fatura: 'f1' },
+    { id: 'b', conta: 'k1', tipoConta: 'cartao', data: mes + '-04', desc: 'Loja parcelada', valor: 100, cat: 'Shopping', fatura: 'f1', parcela: 2, parcelas: 5 },
+    { id: 'c', conta: 'k1', tipoConta: 'cartao', data: mes + '-08', desc: 'Compra nova', valor: 80, cat: 'Eating out', fatura: null },
+    { id: 'd', conta: 'k1', tipoConta: 'cartao', data: mes + '-09', desc: 'Pagamento recebido', valor: -300, cat: 'Credit card payment', fatura: null, pagFatura: true },
+    { id: 'e', conta: 'cc', tipoConta: 'conta', data: mes + '-02', desc: 'Salário', valor: 3000, metodo: 'TEF', cat: 'Salary' },
+    { id: 'f', conta: 'cc', tipoConta: 'conta', data: mes + '-05', desc: 'Padaria', valor: -25, metodo: 'PIX', cat: 'Food and drinks' },
+    { id: 'g', conta: 'cc', tipoConta: 'conta', data: mes + '-09', desc: 'Pagamento de fatura', valor: -300, metodo: 'OTHER', pagFatura: true },
+    { id: 'h', conta: 'cc', tipoConta: 'conta', data: mes + '-10', desc: 'Para minha outra conta', valor: -500, metodo: 'PIX', mesmoTitular: true },
+  ];
+  await gravarComoAdmin(`usuarios/${uid}/banco/resumo`, { json: JSON.stringify(resumo) });
+  await gravarComoAdmin(`usuarios/${uid}/banco_mov/${mes}`, { json: JSON.stringify(movs) });
+  await reload();
+  await page.click('.tabs button:nth-child(3)'); await wait(250);
+
+  // Abre na fatura fechada que ainda vai vencer
+  let txt = await page.innerText('#tab-carteira');
+  assert.ok(txt.includes('•••• 1234') && txt.includes('Usado R$ 1.200,00'), txt);
+  assert.equal(await page.textContent('.fatura-status'), 'Fechada');
+  assert.match(await page.textContent('.fatura-total'), /R\$\s?300,00/);
+  assert.ok(txt.includes('2/5') && txt.includes('Mercado'));
+  assert.ok(txt.includes('Mercado') && txt.includes('Compras'));   // categoria traduzida (Shopping → Compras)
+
+  // Fatura atual (aberta): compra sem fatura; o pagamento recebido não conta no total
+  await page.click('.fatura-chip:last-child'); await wait(150);
+  assert.equal(await page.textContent('.fatura-status'), 'Aberta');
+  assert.match(await page.textContent('.fatura-total'), /R\$\s?80,00/);
+  assert.ok((await page.innerText('#tab-carteira')).includes('Pagamentos recebidos'));
+
+  // Contas: pagamento de fatura e transferência entre suas contas não contam
+  await page.click('#carteiraSeletor [data-aba="contas"]'); await wait(150);
+  txt = await page.innerText('#tab-carteira');
+  assert.ok(txt.includes('1.500,50'), txt);
+  assert.match(await page.textContent('.conta-resumo .entrada'), /3\.000,00/);
+  assert.match(await page.textContent('.conta-resumo .saida'), /25,00/);
+  assert.equal(await page.locator('#tab-carteira .mov.fora').count(), 2);
+  assert.ok(!(await page.evaluate(() => window.__pwned)));
+});
+
+test('Carteira sem banco conectado mostra aviso', async () => {
+  await cadastrar();
+  await page.click('.tabs button:nth-child(3)'); await wait(200);
+  assert.ok((await page.innerText('#tab-carteira')).includes('Nenhum banco conectado'));
 });
 
 test('excluir minha conta: senha errada não apaga nada; senha certa apaga dados e login', async () => {

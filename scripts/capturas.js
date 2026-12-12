@@ -9,6 +9,41 @@ const saida = process.argv[2] || 'capturas';
 const tema = process.argv[3] || 'escuro';
 fs.mkdirSync(saida, { recursive: true });
 
+// Banco fictício (Open Finance) gravado direto no emulador, como faria a sincronização
+async function gravarBancoDemo(uid) {
+  const h = new Date(); const mes = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}`;
+  const prox = new Date(h.getFullYear(), h.getMonth() + 1, 1); const mp = `${prox.getFullYear()}-${String(prox.getMonth() + 1).padStart(2, '0')}`;
+  const resumo = {
+    atualizadoEm: h.toISOString(), desde: mes + '-01',
+    contas: [
+      { id: 'k1', tipo: 'cartao', nome: 'Ultravioleta', banco: 'Nubank', final: '4821', bandeira: 'MASTERCARD', limite: 8000, disponivel: 5230.4, fechamento: mp + '-03', vencimento: mp + '-10' },
+      { id: 'cc', tipo: 'conta', nome: 'Conta corrente', banco: 'Nubank', saldo: 2384.17 },
+    ],
+    faturas: [{ id: 'f1', conta: 'k1', fechamento: mes + '-03', vencimento: mes + '-28', total: 1689.9, minimo: 253.49, pago: 0 }],
+  };
+  const c = (id, d, desc, valor, cat, extra = {}) => ({ id, conta: 'k1', tipoConta: 'cartao', data: `${mes}-${d}`, desc, valor, cat, fatura: 'f1', ...extra });
+  const cc = (id, d, desc, valor, metodo, cat, extra = {}) => ({ id, conta: 'cc', tipoConta: 'conta', data: `${mes}-${d}`, desc, valor, metodo, cat, ...extra });
+  const movs = [
+    c('a', '01', 'Supermercado Bom Preço', 412.35, 'Groceries'), c('b', '01', 'Posto Shell', 230, 'Gas stations'),
+    c('c', '02', 'Magazine Online', 299.9, 'Shopping', { parcela: 3, parcelas: 10 }), c('d', '02', 'Restaurante Sabor', 148.5, 'Eating out'),
+    c('e', '02', 'Farmácia Vida', 89.15, 'Pharmacy'), c('f', '03', 'Streaming Filmes', 55.9, 'Video streaming'), c('g', '03', 'Uber', 454.1, 'Taxi and ride-hailing'),
+    c('h', '06', 'Padaria Central', 32.4, 'Food and drinks', { fatura: null }), c('i', '08', 'Livraria Cultura', 129.9, 'Bookstore', { fatura: null }),
+    c('j', '09', 'iFood', 67.8, 'Food delivery', { fatura: null }),
+    cc('m1', '01', 'Salário Empresa', 6500, 'TEF', 'Salary'), cc('m2', '02', 'Aluguel', -1800, 'BOLETO', 'Rent'),
+    cc('m3', '03', 'Mercadinho', -45.9, 'PIX', 'Groceries'), cc('m4', '05', 'Conta de luz', -187.33, 'BOLETO', 'Electricity'),
+    cc('m5', '06', 'Pagamento de fatura', -1520.4, 'OTHER', 'Credit card payment', { pagFatura: true }),
+    cc('m6', '06', 'Transferência para poupança', -500, 'PIX', 'Same person transfer', { mesmoTitular: true }),
+    cc('m7', '08', 'Pix recebido Ana', 120, 'PIX', 'Transfer - PIX'),
+  ];
+  const grava = async (caminho, json) => {
+    const r = await fetch(`http://localhost:8080/v1/projects/demo-controle-gastos/databases/(default)/documents/usuarios/${uid}/${caminho}`,
+      { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'content-type': 'application/json' }, body: JSON.stringify({ fields: { json: { stringValue: JSON.stringify(json) } } }) });
+    if (!r.ok) throw new Error('gravar ' + caminho + ': ' + r.status);
+  };
+  await grava('banco/resumo', resumo);
+  await grava(`banco_mov/${mes}`, movs);
+}
+
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
@@ -66,20 +101,32 @@ fs.mkdirSync(saida, { recursive: true });
     await storageSet(KEYS.orc, JSON.stringify(orcamentos));
   }, tema);
   await page.waitForFunction(() => Nuvem.pendentes === 0, null, { timeout: 15000 });
+  await gravarBancoDemo(await page.evaluate(() => Nuvem.uid));
   await page.reload();
   await page.waitForFunction(() => typeof _appIniciado !== 'undefined' && _appIniciado, null, { timeout: 20000 });
   await page.evaluate(t => { if (typeof applyTheme === 'function') applyTheme(t === 'claro' ? 'light' : 'dark'); }, tema);
   await page.waitForTimeout(1200);
 
-  const abas = ['inicio', 'lancamentos', 'recorrentes', 'contas', 'futuras'];
-  for (let i = 0; i < abas.length; i++) {
-    await page.click(`.tabs button:nth-child(${i + 1})`);
+  async function foto(nome) {
     await page.waitForTimeout(900);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
-    await page.screenshot({ path: path.join(saida, `${String(i + 1).padStart(2, '0')}-${abas[i]}.png`) });
-    await page.screenshot({ path: path.join(saida, `${String(i + 1).padStart(2, '0')}-${abas[i]}-inteira.png`), fullPage: true });
+    await page.screenshot({ path: path.join(saida, `${nome}.png`) });
+    await page.screenshot({ path: path.join(saida, `${nome}-inteira.png`), fullPage: true });
   }
+  const abas = ['inicio', 'lancamentos', 'carteira', 'contas'];
+  for (let i = 0; i < abas.length; i++) {
+    await page.click(`.tabs button:nth-child(${i + 1})`);
+    await foto(`${String(i + 1).padStart(2, '0')}-${abas[i]}`);
+  }
+  await page.click('.tabs button:nth-child(3)');
+  await page.click('#carteiraSeletor [data-aba="contas"]');
+  await foto('03b-carteira-contas');
+  await page.click('#carteiraSeletor [data-aba="cartoes"]');
+  await page.click('#abaMais'); await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(saida, '05-menu-mais.png') });
+  await page.click('#maisFixas'); await foto('05a-fixas');
+  await page.click('#abaMais'); await page.click('#maisReceber'); await foto('05b-a-receber');
   await page.click('.tabs button:nth-child(1)'); await page.waitForTimeout(500);
   await page.evaluate(() => openSettings()); await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(saida, '06-configuracoes.png') });

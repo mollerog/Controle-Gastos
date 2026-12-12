@@ -14,11 +14,13 @@ function switchTab(tab, btn) {
   if (de !== -1 && de !== para) painel.classList.add(para > de ? 'vem-da-direita' : 'vem-da-esquerda');
   painel.classList.add('active');
   btn.classList.add('active');
+  if (btn.id !== 'abaMais') document.querySelector('#abaMais span').textContent = 'Mais';
   document.querySelector('.tabs').style.setProperty('--aba', para);
   if (de !== para) window.scrollTo({ top: 0, behavior: 'instant' });
   if (tab === 'recorrentes') renderRecurrents();
   if (tab === 'contas') renderContas();
   if (tab === 'futuras') renderFuturas();
+  if (tab === 'carteira') renderCarteira();
 }
 
 function setType(type) {
