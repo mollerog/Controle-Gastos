@@ -466,6 +466,14 @@ test('Carteira: cartão com faturas (fechada e atual) e conta corrente do mês',
   assert.ok(!(await page.evaluate(() => window.__pwned)));
 });
 
+test('saudação acompanha a hora do dia', async () => {
+  await cadastrar();
+  const r = await page.evaluate(() => [0, 4, 5, 11, 12, 17, 18, 23].map(saudacaoDaHora));
+  assert.deepEqual(r, ['Boa noite', 'Boa noite', 'Bom dia', 'Bom dia', 'Boa tarde', 'Boa tarde', 'Boa noite', 'Boa noite']);
+  const agora = await page.evaluate(() => saudacaoDaHora(new Date().getHours()));
+  assert.equal(await page.textContent('#saudacao'), agora);
+});
+
 test('Carteira sem banco conectado mostra aviso', async () => {
   await cadastrar();
   await page.click('.tabs button:nth-child(3)'); await wait(200);

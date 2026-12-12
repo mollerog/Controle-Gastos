@@ -2,6 +2,18 @@
 // ─────────────────────────────────────────────────────────────────
 
 // Init — aguarda carregar dados antes de renderizar
+// Saudação pela hora do aparelho. O app instalado fica aberto em segundo plano por horas,
+// então ela é refeita ao voltar para o app e a cada minuto (não só ao abrir).
+function saudacaoDaHora(hora) {
+  return hora >= 5 && hora < 12 ? 'Bom dia' : hora >= 12 && hora < 18 ? 'Boa tarde' : 'Boa noite';
+}
+function atualizarSaudacao() {
+  const saud = document.getElementById('saudacao');
+  if (saud) saud.textContent = saudacaoDaHora(new Date().getHours());
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizarSaudacao(); });
+setInterval(atualizarSaudacao, 60 * 1000);
+
 async function init() {
   // Fix header height — compensate body and tabs top
   // Cabeçalho fixo no topo e barra de abas fixa embaixo: o conteúdo começa logo abaixo do cabeçalho
@@ -9,9 +21,7 @@ async function init() {
     const h = document.querySelector('header');
     if (h) document.body.style.paddingTop = h.offsetHeight + 'px';
   });
-  const hora = new Date().getHours();
-  const saud = document.getElementById('saudacao');
-  if (saud) saud.textContent = hora < 5 ? 'Boa noite' : hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
+  atualizarSaudacao();
   await loadData();
   await initPinLock();
   applyTheme(currentTheme);
