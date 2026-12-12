@@ -702,11 +702,14 @@ function renderContas() {
     return;
   }
 
-  // Ordena: em aberto primeiro, pagas depois
+  // Ordena: em aberto primeiro (do vencimento mais próximo ao mais distante), pagas depois
+  // (as pagas mantêm a ordem de antes; empates mantêm a ordem de cadastro)
   const sorted = [...despesas].sort((a, b) => {
     const ap = pagamentos[`${a.id}`] ? 1 : 0;
     const bp = pagamentos[`${b.id}`] ? 1 : 0;
-    return ap - bp;
+    if (ap !== bp) return ap - bp;
+    if (ap) return 0;
+    return String(a.date || '').localeCompare(String(b.date || ''));
   });
 
   list.innerHTML = sorted.map(t => {

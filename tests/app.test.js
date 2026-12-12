@@ -461,6 +461,20 @@ test('termos de uso abrem pela tela de login e o aviso de aceite aparece só ao 
   await page.waitForSelector('#loginForm', { state: 'visible' });
 });
 
+test('A pagar: em aberto por vencimento (mais próximo primeiro), pagas continuam no fim', async () => {
+  await cadastrar();
+  const { y, m } = today();
+  const d = dia => `${y}-${String(m + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+  await seed({
+    txs: [tx({ desc: 'Dia 27', date: d(27) }), tx({ desc: 'Paga dia 2', date: d(2) }), tx({ desc: 'Dia 5', date: d(5) })],
+    recs: [fixa({ desc: 'Fixa dia 17', day: 17 })],
+  });
+  await page.evaluate(() => { const t = transactions.find(t => t.desc === 'Paga dia 2'); pagamentos[String(t.id)] = true; });
+  await page.click('.tabs button:nth-child(4)'); await wait(200);
+  const nomes = await page.$$eval('#contasList .conta-desc', els => els.map(e => e.textContent.replace('⚡', '').trim()));
+  assert.deepEqual(nomes, ['Dia 5', 'Fixa dia 17', 'Dia 27', 'Paga dia 2']);
+});
+
 test('trocar de aba nunca deixa a página mais larga que a tela (sem "tremida")', async () => {
   await cadastrar();
   const larguras = [];
