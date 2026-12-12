@@ -1,0 +1,22 @@
+# Teste manual da conexão com a Pluggy (Open Finance). Só roda quando alguém clica em
+# "Run workflow" na aba Actions. Não grava nada no app; o log mostra só contagens e status.
+name: Testar Pluggy
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Testar conexão
+        env:
+          PLUGGY_CLIENT_ID: ${{ secrets.PLUGGY_CLIENT_ID }}
+          PLUGGY_CLIENT_SECRET: ${{ secrets.PLUGGY_CLIENT_SECRET }}
+          PLUGGY_ITEM_IDS: ${{ secrets.PLUGGY_ITEM_IDS }}
+        run: node scripts/pluggy-teste.mjs
