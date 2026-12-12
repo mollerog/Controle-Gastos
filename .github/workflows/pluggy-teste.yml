@@ -3,6 +3,12 @@
 name: Testar Pluggy
 on:
   workflow_dispatch:
+    inputs:
+      estrutura:
+        description: 'Mostrar os nomes dos campos (sem valores)'
+        type: choice
+        options: ['nao', 'sim']
+        default: 'nao'
 permissions:
   contents: read
 jobs:
@@ -19,4 +25,5 @@ jobs:
           PLUGGY_CLIENT_ID: ${{ secrets.PLUGGY_CLIENT_ID }}
           PLUGGY_CLIENT_SECRET: ${{ secrets.PLUGGY_CLIENT_SECRET }}
           PLUGGY_ITEM_IDS: ${{ secrets.PLUGGY_ITEM_IDS }}
+          ESTRUTURA: ${{ inputs.estrutura }}
         run: node scripts/pluggy-teste.mjs

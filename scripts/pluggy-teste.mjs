@@ -43,6 +43,24 @@ for (const [i, id] of itens.entries()) {
         total += (p.results ?? []).length; next = p.next ?? null;
       } while (next && ++pagina < 50);
       console.log(`  conta ${j + 1} (${c.type}/${c.subtype}): ${total} transação(ões) nos últimos 60 dias`);
+      if (process.env.ESTRUTURA === 'sim') {
+        // Só NOMES de campos (nunca valores) — para planejar a importação sem expor dados no log público
+        const chaves = (o, pre = '') => Object.entries(o || {}).flatMap(([k, v]) =>
+          v && typeof v === 'object' && !Array.isArray(v) ? chaves(v, pre + k + '.') : [pre + k + (Array.isArray(v) ? '[]' : '')]);
+        console.log(`    campos da conta: ${chaves(c).sort().join(', ')}`);
+        const amostra = (await get(`/v2/transactions?accountId=${encodeURIComponent(c.id)}&dateFrom=${dateFrom}&dateTo=${dateTo}`)).results ?? [];
+        const todas = new Set(); amostra.forEach(t => chaves(t).forEach(k => todas.add(k)));
+        console.log(`    campos das transações: ${[...todas].sort().join(', ')}`);
+        const metodos = {}; amostra.forEach(t => { const m = t.paymentData?.paymentMethod || t.type || '?'; metodos[m] = (metodos[m] || 0) + 1; });
+        console.log(`    formas de pagamento (contagem): ${JSON.stringify(metodos)}`);
+        if (c.type === 'CREDIT') {
+          const faturas = (await get('/bills?accountId=' + encodeURIComponent(c.id))).results ?? [];
+          const cf = new Set(); faturas.forEach(b => chaves(b).forEach(k => cf.add(k)));
+          console.log(`    faturas fechadas: ${faturas.length}; campos: ${[...cf].sort().join(', ')}`);
+          const comFatura = amostra.filter(t => t.creditCardMetadata?.billId).length;
+          console.log(`    compras com fatura definida: ${comFatura} de ${amostra.length}`);
+        }
+      }
     }
   } catch (e) {
     ok = false;
