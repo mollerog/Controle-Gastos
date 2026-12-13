@@ -494,12 +494,12 @@ test('desativar uma fixa mantém os meses até o atual e para só daqui para fre
   assert.equal(await mostra(0, 1), 1);
 });
 
-test('excluir uma fixa mantém o histórico (com o pago) ou apaga tudo, à escolha', async () => {
+test('excluir uma fixa nunca apaga o histórico (pela aba Fixas ou pela lista)', async () => {
   await cadastrar();
   const { y, m } = today();
   const ini = new Date(y, m - 2, 1);
-  const a = fixa({ desc: 'Mantida', createdYear: ini.getFullYear(), createdMonth: ini.getMonth() });
-  const b = fixa({ desc: 'Apagada', createdYear: ini.getFullYear(), createdMonth: ini.getMonth() });
+  const a = fixa({ desc: 'Pela aba', createdYear: ini.getFullYear(), createdMonth: ini.getMonth() });
+  const b = fixa({ desc: 'Pela lista', createdYear: ini.getFullYear(), createdMonth: ini.getMonth() });
   await seed({ recs: [a, b] });
   await page.evaluate(([id, y, m]) => { pagamentos[`v-${id}-${y}-${m}`] = true; }, [a.id, ini.getFullYear(), ini.getMonth()]);
   const conta = desc => page.evaluate(desc => [-2, -1, 0, 1].map(dm => {
@@ -507,18 +507,22 @@ test('excluir uma fixa mantém o histórico (com o pago) ou apaga tudo, à escol
     return _noMes(d.getFullYear(), d.getMonth(), () => getMonthTransactions().filter(t => t.desc === desc).length);
   }), desc);
 
+  // Aba Fixas
   await page.evaluate(id => deleteRecurrent(id), a.id);
+  assert.equal(await page.locator('#confirmRecModal button').count(), 2, 'só Excluir e Cancelar');
   await page.click('#excluirFixaManter'); await wait(200);
-  assert.deepEqual(await conta('Mantida'), [1, 1, 1, 0]);
-  const pago = await page.evaluate(([y, m]) => _noMes(y, m, () => estaPaga(getMonthTransactions().find(t => t.desc === 'Mantida'))), [ini.getFullYear(), ini.getMonth()]);
+  assert.deepEqual(await conta('Pela aba'), [1, 1, 1, 0]);
+  const pago = await page.evaluate(([y, m]) => _noMes(y, m, () => estaPaga(getMonthTransactions().find(t => t.desc === 'Pela aba'))), [ini.getFullYear(), ini.getMonth()]);
   assert.equal(pago, true, 'o pago do mês antigo foi mantido');
 
-  await page.evaluate(id => deleteRecurrent(id), b.id);
-  await page.click('#excluirFixaTudo'); await wait(200);
-  assert.deepEqual(await conta('Apagada'), [0, 0, 0, 0]);
+  // Lista de lançamentos ("Excluir definitivamente" num mês da fixa)
+  await page.evaluate(id => deleteTransaction(`v-${id}-${new Date().getFullYear()}-${new Date().getMonth()}`), b.id);
+  await page.click('#confirmExcluirTodos'); await wait(200);
+  assert.deepEqual(await conta('Pela lista'), [1, 1, 1, 0]);
 
   await reload();
-  assert.deepEqual(await conta('Mantida'), [1, 1, 1, 0]);
+  assert.deepEqual(await conta('Pela aba'), [1, 1, 1, 0]);
+  assert.deepEqual(await conta('Pela lista'), [1, 1, 1, 0]);
   assert.equal(await page.evaluate(() => recurrents.length), 0);
 });
 

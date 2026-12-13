@@ -864,7 +864,7 @@
     <!-- Botões para fixa/parcelada -->
     <div id="confirmBtnsRecurring" style="display:none;flex-direction:column;gap:0.5rem">
       <button onclick="confirmSkipMonth()" style="padding:0.75rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--ui);font-size:0.72rem;cursor:pointer;letter-spacing:.03em;">📅 Pular este mês</button>
-      <button onclick="confirmDelete()" style="padding:0.75rem;background:var(--expense);border:none;border-radius:8px;color:#fff;font-family:var(--ui);font-size:0.72rem;cursor:pointer;letter-spacing:.03em;font-weight:700">🗑️ Excluir definitivamente</button>
+      <button onclick="confirmDelete()" style="padding:0.75rem;background:var(--expense);border:none;border-radius:8px;color:#fff;font-family:var(--ui);font-size:0.72rem;cursor:pointer;letter-spacing:.03em;font-weight:700" id="confirmExcluirTodos">🗑️ Excluir definitivamente</button>
       <button onclick="closeConfirmModal()" style="padding:0.6rem;background:none;border:none;color:var(--muted);font-family:var(--ui);font-size:0.7rem;cursor:pointer">Cancelar</button>
     </div>
   </div>
@@ -903,8 +903,7 @@
       <p style="font-size:0.75rem;color:var(--muted);font-family:var(--ui);margin-top:0.5rem;line-height:1.45">Ela para de aparecer daqui para frente. Os meses até agora continuam registrados.</p>
     </div>
     <div class="excluir-fixa-botoes">
-      <button id="excluirFixaManter" onclick="confirmRecDelete(true)" class="btn-perigo">Excluir e manter o histórico</button>
-      <button id="excluirFixaTudo" onclick="confirmRecDelete(false)" class="btn-link-perigo">Apagar também todos os meses anteriores</button>
+      <button id="excluirFixaManter" onclick="confirmRecDelete()" class="btn-perigo">Excluir</button>
       <button onclick="closeConfirmRecModal()" class="btn-secundario">Cancelar</button>
     </div>
   </div>

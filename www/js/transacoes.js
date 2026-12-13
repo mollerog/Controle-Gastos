@@ -231,7 +231,7 @@ function deleteTransaction(id) {
     const rec = recurrents.find(r => r.id === recId);
     desc = rec ? rec.desc : '';
     isRecurring = true;
-    subText = 'Fixa — excluir remove de todos os meses.';
+    subText = 'Fixa — excluir para de gerar daqui para frente. Os meses até agora continuam registrados.';
   } else {
     const t = transactions.find(t => String(t.id) === sid);
     desc = t ? t.desc : '';
@@ -239,7 +239,7 @@ function deleteTransaction(id) {
     if (isRecurring) {
       subText = t.recurrence === 'installment'
         ? 'Parcelado — excluir remove todas as parcelas.'
-        : 'Fixa — excluir remove de todos os meses.';
+        : 'Fixa — excluir para de gerar daqui para frente. Os meses até agora continuam registrados.';
     }
   }
 
@@ -306,25 +306,16 @@ async function confirmDelete() {
   const sid = _pendingDeleteId;
 
   if (sid.startsWith('v-')) {
-    // Virtual: delete the entire recurrent permanently
-    const recId = parseInt(sid.split('-')[1]);
-    recurrents = recurrents.filter(r => r.id !== recId);
-    const tied = transactions.filter(t => t.recId === recId).map(t => String(t.id));
-    transactions = transactions.filter(t => t.recId !== recId);
-    tied.forEach(id => { delete pagamentos[id]; delete futurasConf[id]; });
+    // Virtual de uma fixa: exclui a fixa daqui para frente, mantendo o histórico
+    excluirFixa(Number(sid.split('-')[1]));
   } else {
     const t = transactions.find(t => String(t.id) === sid);
     if (t) {
       if (t.installId) {
         transactions = transactions.filter(tx => tx.installId !== t.installId);
       } else if (t.recId) {
-        // Delete real tx + entire recurrent
-        transactions = transactions.filter(tx => String(tx.id) !== sid);
-        delete pagamentos[sid]; delete futurasConf[sid];
-        recurrents = recurrents.filter(r => r.id !== t.recId);
-        const tied = transactions.filter(tx => tx.recId === t.recId).map(tx => String(tx.id));
-        transactions = transactions.filter(tx => tx.recId !== t.recId);
-        tied.forEach(id => { delete pagamentos[id]; delete futurasConf[id]; });
+        // Lançamento de uma fixa: exclui a fixa daqui para frente, mantendo o histórico
+        excluirFixa(t.recId);
       } else {
         transactions = transactions.filter(tx => String(tx.id) !== sid);
         delete pagamentos[sid]; delete futurasConf[sid];
@@ -350,19 +341,21 @@ async function confirmRecSkip() {
   await updateAll();
 }
 
-// Excluir uma fixa pela aba Fixas.
-// manterHistorico = true: os meses até o atual (ou até quando ela foi desativada) viram lançamentos
-// comuns, com o mesmo valor e a mesma marcação de pago/recebido; ela some só daqui para frente.
-// manterHistorico = false: apaga a fixa e tudo o que ela lançou, em todos os meses.
-async function confirmRecDelete(manterHistorico = true) {
-  if (!_pendingRecData) return;
-  const { recId } = _pendingRecData;
+// Excluir uma fixa nunca apaga o que já passou: os meses até o atual (ou até quando ela foi
+// desativada) viram lançamentos comuns, com o mesmo valor e a mesma marcação de pago/recebido.
+// Ela só deixa de gerar daqui para frente. (Um mês antigo pode ser excluído individualmente.)
+function excluirFixa(recId) {
   const r = recurrents.find(x => x.id === recId);
-  if (r && manterHistorico) guardarHistoricoDaFixa(r);
+  if (r) guardarHistoricoDaFixa(r);
   recurrents = recurrents.filter(x => x.id !== recId);
-  const toRemove = transactions.filter(t => t.recId === recId).map(t => String(t.id));
+  const resto = transactions.filter(t => t.recId === recId).map(t => String(t.id));   // só marcas de "pular mês"
   transactions = transactions.filter(t => t.recId !== recId);
-  toRemove.forEach(sid => { delete pagamentos[sid]; delete futurasConf[sid]; });
+  resto.forEach(sid => { delete pagamentos[sid]; delete futurasConf[sid]; });
+}
+
+async function confirmRecDelete() {
+  if (!_pendingRecData) return;
+  excluirFixa(_pendingRecData.recId);
   _pendingRecData = null;
   document.getElementById('confirmRecModal').style.display = 'none';
   await storageSet(KEYS.pag, JSON.stringify(pagamentos));

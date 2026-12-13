@@ -667,7 +667,6 @@ body.light .fatura-status.fechada { color: #9a6b00; }
 .excluir-fixa-botoes { display: flex; flex-direction: column; gap: 0.5rem; }
 .excluir-fixa-botoes button { width: 100%; padding: 0.8rem; border-radius: 12px; font-family: var(--ui); font-size: 0.85rem; font-weight: 700; cursor: pointer; }
 .excluir-fixa-botoes .btn-perigo { background: var(--expense); border: none; color: #fff; }
-.excluir-fixa-botoes .btn-link-perigo { background: none; border: 1px solid var(--expense-suave); color: var(--expense); font-weight: 600; font-size: 0.78rem; }
 .excluir-fixa-botoes .btn-secundario { background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-weight: 600; }
 .fixa-encerrada { color: var(--expense); }
 
