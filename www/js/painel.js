@@ -101,7 +101,7 @@ function updateSummary() {
 }
 
 function updateDonut() {
-  const txs = getMonthTransactions().filter(t => t.type === 'expense' && !t.inactive);
+  const txs = getMonthTransactionsPorCategoria().filter(t => t.type === 'expense' && !t.inactive);
   const catMap = {};
   txs.forEach(t => { catMap[t.category] = (catMap[t.category] || 0) + t.amount; });
 
@@ -213,7 +213,7 @@ function updateIncomeDonut() {
 }
 
 function updateRanking() {
-  const txs = getMonthTransactions().filter(t => t.type === 'expense' && !t.inactive);
+  const txs = getMonthTransactionsPorCategoria().filter(t => t.type === 'expense' && !t.inactive);
   const rankingList = document.getElementById('rankingList');
   const rankingEmpty = document.getElementById('rankingEmpty');
 
@@ -258,7 +258,7 @@ function toggleCatBreakdown() {
 }
 
 function updateCategoryBreakdown() {
-  const txs = getMonthTransactions().filter(t => t.type === 'expense');
+  const txs = getMonthTransactionsPorCategoria().filter(t => t.type === 'expense');
   const catMap = {};
   txs.forEach(t => { catMap[t.category] = (catMap[t.category] || 0) + t.amount; });
   const total = Object.values(catMap).reduce((s, v) => s + v, 0) || 1;
@@ -293,9 +293,7 @@ function updateBarChart() {
 
     // Add virtual fixed recurrents not yet confirmed as real this month
     recurrents.forEach(r => {
-      if (!r.active || r.recurrence !== 'fixed') return;
-      const cy = r.createdYear ?? 0, cm = r.createdMonth ?? 0;
-      if (y < cy || (y === cy && m < cm)) return; // before creation
+      if (r.recurrence !== 'fixed' || recNoMes(r, y, m) !== 'ativa') return;
       const already = transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip');
       const skipped = transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type === 'skip');
       if (already || skipped) return;
@@ -303,6 +301,7 @@ function updateBarChart() {
       const amt = (r.valueType === 'variable') ? 0 : r.amount; // variable undefined = 0
       base.push({ type: r.type, amount: amt });
     });
+    if (typeof faturasDoBanco === 'function') base.push(...faturasDoBanco(y, m));
 
     incD.push(base.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0));
     expD.push(base.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0));
@@ -355,15 +354,13 @@ function updateSaldoLine() {
     // Virtual fixed recurrents not yet in real transactions
     const virtuals = [];
     recurrents.forEach(r => {
-      if (r.recurrence !== 'fixed' || !r.active) return;
-      const cy = r.createdYear ?? 0, cm = r.createdMonth ?? 0;
-      if (y < cy || (y === cy && m < cm)) return;
+      if (r.recurrence !== 'fixed' || recNoMes(r, y, m) !== 'ativa') return;
       if (alreadyExists(r.id, y, m)) return;
       if (r.futura && !futurasConf[`v-${r.id}-${y}-${m}`]) return;
       virtuals.push({ type: r.type, amount: r.amount });
     });
 
-    const all = [...real, ...virtuals];
+    const all = [...real, ...virtuals, ...(typeof faturasDoBanco === 'function' ? faturasDoBanco(y, m) : [])];
     const inc = all.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
     const exp = all.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
     data.push(inc - exp);
@@ -413,7 +410,7 @@ function updateComparativo() {
   const curInc = txsCur.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
   const curExp = txsCur.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
   const catCur = {};
-  txsCur.filter(t => t.type === 'expense').forEach(t => { catCur[t.category] = (catCur[t.category] || 0) + t.amount; });
+  getMonthTransactionsPorCategoria().filter(t => t.type === 'expense' && !t.inactive).forEach(t => { catCur[t.category] = (catCur[t.category] || 0) + t.amount; });
 
   // Previous month
   currentDate = new Date(cy, cm - 1, 1);
@@ -421,7 +418,7 @@ function updateComparativo() {
   const prevInc = txsPrev.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
   const prevExp = txsPrev.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
   const catPrev = {};
-  txsPrev.filter(t => t.type === 'expense').forEach(t => { catPrev[t.category] = (catPrev[t.category] || 0) + t.amount; });
+  getMonthTransactionsPorCategoria().filter(t => t.type === 'expense' && !t.inactive).forEach(t => { catPrev[t.category] = (catPrev[t.category] || 0) + t.amount; });
   currentDate = savedDate;
 
   const diffExp = curExp - prevExp;
@@ -466,9 +463,7 @@ function updateProjecao() {
 
   // Pending recurrents not yet real this month
   let projInc = 0, projExp = 0;
-  recurrents.filter(r => r.active && r.recurrence === 'fixed').forEach(r => {
-    const cy = r.createdYear ?? 0, cm2 = r.createdMonth ?? 0;
-    if (y < cy || (y === cy && m < cm2)) return;
+  recurrents.filter(r => r.recurrence === 'fixed' && recNoMes(r, y, m) === 'ativa').forEach(r => {
     const already = transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip');
     const skipped = transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type === 'skip');
     if (already || skipped) return;
@@ -558,13 +553,14 @@ function getOverdueFuturas() {
 
   // Recorrentes fixas futura=true de receitas — gera virtual para meses anteriores não confirmados
   recurrents.forEach(r => {
-    if (r.recurrence !== 'fixed' || !r.futura || !r.active || r.type !== 'income') return;
+    if (r.recurrence !== 'fixed' || !r.futura || r.type !== 'income') return;
     const startY = r.createdYear ?? curY;
     const startM = r.createdMonth ?? curM;
     const day = r.day || 1;
 
     let y = startY, m = startM;
     while (y < curY || (y === curY && m < curM)) {
+      if (recNoMes(r, y, m) !== 'ativa') { m++; if (m > 11) { m = 0; y++; } continue; }
       const real = transactions.find(tx => tx.recId === r.id &&
         (tx.year !== undefined ? tx.year === y && tx.month === m
           : new Date(tx.date + 'T12:00:00').getFullYear() === y && new Date(tx.date + 'T12:00:00').getMonth() === m)
@@ -679,6 +675,17 @@ async function toggleFutura(id) {
   await updateAll();
 }
 
+// Etiquetas da fatura do cartão no A pagar
+function tagsFatura(t) {
+  let tag;
+  if (t.faturaAberta) tag = '<span class="rec-badge fatura-aberta">Prévia · pode mudar</span>';
+  else if (t.pagoBanco) tag = '<span class="rec-badge fatura-paga">Paga pelo banco</span>';
+  else if (pagamentos[String(t.id)]) tag = '<span class="rec-badge fatura-paga">Paga por você</span>';
+  else if (t.pagoParcial) tag = `<span class="rec-badge fatura-parcial">Pago ${fmt(t.pagoParcial)}</span>`;
+  else tag = '<span class="rec-badge fatura-fechada">Fatura fechada</span>';
+  return `<div class="conta-tags">${tag}</div>`;
+}
+
 function renderContas() {
   const m = currentDate.getMonth();
   const y = currentDate.getFullYear();
@@ -705,16 +712,16 @@ function renderContas() {
   // Ordena: em aberto primeiro (do vencimento mais próximo ao mais distante), pagas depois
   // (as pagas mantêm a ordem de antes; empates mantêm a ordem de cadastro)
   const sorted = [...despesas].sort((a, b) => {
-    const ap = pagamentos[`${a.id}`] ? 1 : 0;
-    const bp = pagamentos[`${b.id}`] ? 1 : 0;
+    const ap = estaPaga(a) ? 1 : 0;
+    const bp = estaPaga(b) ? 1 : 0;
     if (ap !== bp) return ap - bp;
     if (ap) return 0;
     return String(a.date || '').localeCompare(String(b.date || ''));
   });
 
   list.innerHTML = sorted.map(t => {
-    const cat = allCats.find(c => c.name === t.category) || { icon: '📦' };
-    const paga = !!pagamentos[String(t.id)];
+    const cat = t.bancoFatura ? { icon: '💳' } : (allCats.find(c => c.name === t.category) || { icon: '📦' });
+    const paga = estaPaga(t);
     const isVariablePending = t.valueType === 'variable' && t.amount === 0;
     const amountDisplay = paga
       ? '✓ ' + fmt(t.amount)
@@ -723,19 +730,19 @@ function renderContas() {
         : '−' + fmt(t.amount);
     return `
       <div class="conta-item conta-grade ${paga ? 'paga' : ''}" id="conta-${t.id}">
-        <button class="conta-check" onclick="togglePaga('${t.id}')" ${isVariablePending ? 'disabled style="opacity:0.3"' : ''}>${paga ? '✓' : ''}</button>
+        <button class="conta-check" onclick="togglePaga('${t.id}')" ${isVariablePending ? 'disabled style="opacity:0.3"' : t.pagoBanco ? 'disabled title="Pagamento confirmado pelo banco"' : ''}>${paga ? '✓' : ''}</button>
         <div class="conta-cat-icon">${esc(cat.icon)}</div>
         <div class="conta-desc">${esc(contaDescricao(t))}${t.isVirtual ? ' <span style="font-size:0.6rem;color:var(--muted)">⚡</span>' : ''}</div>
         <div class="conta-amount">${amountDisplay}</div>
         <div class="conta-meta"><span class="conta-dia">${contaDia(t)}</span><span class="conta-cat">${esc(t.category)}</span></div>
-        ${recTags(t)}
+        ${t.bancoFatura ? tagsFatura(t) : recTags(t)}
       </div>
     `;
   }).join('');
 
   // Totais
   const total = despesas.reduce((s, t) => s + t.amount, 0);
-  const pagas = despesas.filter(t => pagamentos[String(t.id)]).reduce((s, t) => s + t.amount, 0);
+  const pagas = despesas.filter(estaPaga).reduce((s, t) => s + t.amount, 0);
   const aberto = total - pagas;
   const pct = total > 0 ? Math.round((pagas / total) * 100) : 0;
 
@@ -745,6 +752,11 @@ function renderContas() {
   document.getElementById('contasAberto').textContent = fmt(aberto);
   document.getElementById('contasPercent').textContent = pct + '%';
   document.getElementById('contasProgressBar').style.width = pct + '%';
+}
+
+// Paga: marcada à mão ou (fatura do cartão) confirmada pelo banco
+function estaPaga(t) {
+  return !!pagamentos[String(t.id)] || !!t.pagoBanco;
 }
 
 async function togglePaga(id) {
@@ -763,7 +775,7 @@ function updatePendingAlert() {
   const y = currentDate.getFullYear();
   // Count active variable recurrents with no value defined for current month
   const count = recurrents.filter(r =>
-    r.active &&
+    recNoMes(r, y, m) === 'ativa' &&
     r.recurrence === 'fixed' &&
     r.valueType === 'variable' &&
     !transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip')

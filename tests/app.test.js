@@ -474,6 +474,114 @@ test('saudação acompanha a hora do dia', async () => {
   assert.equal(await page.textContent('#saudacao'), agora);
 });
 
+test('desativar uma fixa mantém os meses até o atual e para só daqui para frente', async () => {
+  await cadastrar();
+  const { y, m } = today();
+  const ini = new Date(y, m - 2, 1);
+  const f = fixa({ desc: 'Nubank PF', createdYear: ini.getFullYear(), createdMonth: ini.getMonth() });
+  await seed({ recs: [f] });
+  await page.evaluate(id => toggleRecurrent(id, false), f.id);
+  const mostra = (dy, dm) => page.evaluate(([dy, dm]) => {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() + dm, 1);
+    return _noMes(d.getFullYear(), d.getMonth(), () => getMonthTransactions().filter(t => t.desc === 'Nubank PF' && !t.inactive).length);
+  }, [dy, dm]);
+  assert.equal(await mostra(0, -2), 1, 'mês antigo continua contando');
+  assert.equal(await mostra(0, 0), 1, 'mês atual continua contando');
+  assert.equal(await mostra(0, 1), 0, 'mês seguinte não tem mais');
+  assert.ok((await page.textContent('#tab-recorrentes')).includes('desativada a partir de'));
+  // Reativar volta a valer
+  await page.evaluate(id => toggleRecurrent(id, true), f.id);
+  assert.equal(await mostra(0, 1), 1);
+});
+
+test('excluir uma fixa mantém o histórico (com o pago) ou apaga tudo, à escolha', async () => {
+  await cadastrar();
+  const { y, m } = today();
+  const ini = new Date(y, m - 2, 1);
+  const a = fixa({ desc: 'Mantida', createdYear: ini.getFullYear(), createdMonth: ini.getMonth() });
+  const b = fixa({ desc: 'Apagada', createdYear: ini.getFullYear(), createdMonth: ini.getMonth() });
+  await seed({ recs: [a, b] });
+  await page.evaluate(([id, y, m]) => { pagamentos[`v-${id}-${y}-${m}`] = true; }, [a.id, ini.getFullYear(), ini.getMonth()]);
+  const conta = desc => page.evaluate(desc => [-2, -1, 0, 1].map(dm => {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() + dm, 1);
+    return _noMes(d.getFullYear(), d.getMonth(), () => getMonthTransactions().filter(t => t.desc === desc).length);
+  }), desc);
+
+  await page.evaluate(id => deleteRecurrent(id), a.id);
+  await page.click('#excluirFixaManter'); await wait(200);
+  assert.deepEqual(await conta('Mantida'), [1, 1, 1, 0]);
+  const pago = await page.evaluate(([y, m]) => _noMes(y, m, () => estaPaga(getMonthTransactions().find(t => t.desc === 'Mantida'))), [ini.getFullYear(), ini.getMonth()]);
+  assert.equal(pago, true, 'o pago do mês antigo foi mantido');
+
+  await page.evaluate(id => deleteRecurrent(id), b.id);
+  await page.click('#excluirFixaTudo'); await wait(200);
+  assert.deepEqual(await conta('Apagada'), [0, 0, 0, 0]);
+
+  await reload();
+  assert.deepEqual(await conta('Mantida'), [1, 1, 1, 0]);
+  assert.equal(await page.evaluate(() => recurrents.length), 0);
+});
+
+test('fatura do cartão (banco) entra no saldo e no A pagar; compras entram nos gráficos', async () => {
+  await cadastrar();
+  const uid = await page.evaluate(() => Nuvem.uid);
+  const resumo = {
+    atualizadoEm: new Date().toISOString(), desde: '2098-10-01',
+    contas: [{ id: 'k1', tipo: 'cartao', nome: 'Ultravioleta', banco: 'Nubank', final: '1234', limite: 5000, disponivel: 4000, fechamento: '2099-02-03', vencimento: '2099-02-10' }],
+    faturas: [
+      { id: 'f0', conta: 'k1', fechamento: '2026-11-03', vencimento: '2026-11-10', total: 999, pago: 999 },   // antes de 2027: ignorada
+      { id: 'f3', conta: 'k1', fechamento: '2098-12-03', vencimento: '2098-12-10', total: 50, pago: 50 },
+      { id: 'f1', conta: 'k1', fechamento: '2099-01-03', vencimento: '2099-01-10', total: 300, pago: 0 },
+    ],
+  };
+  const mv = (id, data, valor, cat, fatura, extra = {}) => ({ id, conta: 'k1', tipoConta: 'cartao', data, desc: 'Compra ' + id, valor, cat, fatura, ...extra });
+  const movs = [
+    mv('z', '2026-10-20', 999, 'Groceries', 'f0'),
+    mv('a', '2098-12-20', 200, 'Groceries', 'f1'), mv('b', '2098-12-21', 100, 'Shopping', 'f1'),
+    mv('c', '2099-01-05', 80, 'Eating out', null),
+    mv('d', '2099-01-06', -300, 'Credit card payment', null, { pagFatura: true }),
+  ];
+  await gravarComoAdmin(`usuarios/${uid}/banco/resumo`, { json: JSON.stringify(resumo) });
+  await gravarComoAdmin(`usuarios/${uid}/banco_mov/2098-12`, { json: JSON.stringify(movs) });
+  await reload();
+  const noMes = (y, m) => page.evaluate(async ([y, m]) => { currentDate = new Date(y, m, 1); await updateAll(); }, [y, m]);
+
+  // Janeiro/2099: fatura fechada de 300 no saldo e no A pagar; compras por categoria
+  await noMes(2099, 0);
+  assert.match(await page.textContent('#expensesAmt'), /300,00/);
+  const cats = await page.evaluate(() => Object.fromEntries(getMonthTransactionsPorCategoria().map(t => [t.category, t.amount])));
+  assert.deepEqual(cats, { 'Alimentação': 200, 'Outros': 100 });
+  await page.click('.tabs button:nth-child(4)'); await wait(200);
+  let item = page.locator('#contasList .conta-item', { hasText: 'Fatura Nubank •••• 1234' });
+  assert.match(await item.innerText(), /Fatura fechada/);
+  await item.locator('.conta-check').click(); await wait(150);
+  item = page.locator('#contasList .conta-item', { hasText: 'Fatura Nubank •••• 1234' });
+  assert.match(await item.innerText(), /Paga por você/);
+  assert.match(await page.textContent('#contasPagas'), /300,00/);
+
+  // No histórico aparece, mas sem editar/excluir
+  await page.click('.tabs button:nth-child(2)'); await wait(150);
+  const linha = page.locator('#transactionList .transaction-item', { hasText: 'Fatura Nubank' });
+  assert.equal(await linha.locator('.btn-edit').count(), 0);
+
+  // Fevereiro: prévia da fatura aberta (o pagamento recebido no cartão não conta)
+  await noMes(2099, 1);
+  await page.click('.tabs button:nth-child(4)'); await wait(150);
+  item = page.locator('#contasList .conta-item', { hasText: 'Fatura Nubank' });
+  assert.match(await item.innerText(), /Prévia/);
+  assert.match(await item.innerText(), /80,00/);
+
+  // Dezembro/2098: paga pelo banco, não dá para desmarcar
+  await noMes(2098, 11);
+  item = page.locator('#contasList .conta-item', { hasText: 'Fatura Nubank' });
+  assert.match(await item.innerText(), /Paga pelo banco/);
+  assert.equal(await item.locator('.conta-check').isDisabled(), true);
+
+  // Antes de 2027 nada do banco entra
+  await noMes(2026, 10);
+  assert.equal(await page.evaluate(() => getMonthTransactions().filter(t => t.isBanco).length + getMonthTransactionsPorCategoria().filter(t => t.isBanco).length), 0);
+});
+
 test('Carteira sem banco conectado mostra aviso', async () => {
   await cadastrar();
   await page.click('.tabs button:nth-child(3)'); await wait(200);

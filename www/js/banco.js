@@ -273,6 +273,74 @@ function htmlContas(b) {
     </div>`;
 }
 
+// ─── Integração com o resto do app (saldo, A pagar, gráficos) ────
+// Só entram faturas com vencimento a partir deste mês: o que venceu antes já foi lançado à mão.
+const BANCO_VALE_DESDE = '2027-01';
+
+// Categoria da Pluggy → categoria padrão do app (o que não casar vai para "Outros")
+const GRUPOS_CATEGORIA = {
+  'Alimentação': ['Groceries', 'Food and drinks', 'Eating out', 'Food delivery'],
+  'Moradia': ['Housing', 'Rent', 'Urban land and building tax', 'Home insurance'],
+  'Contas': ['Utilities', 'Water', 'Electricity', 'Gas', 'Telecommunications', 'Internet', 'Mobile', 'TV', 'Services', 'Bank fees', 'Account fees', 'Credit card fees'],
+  'Transporte': ['Transportation', 'Taxi and ride-hailing', 'Public transportation', 'Car rental', 'Bicycle', 'Automotive', 'Gas stations', 'Parking', 'Tolls and in vehicle payment', 'Vehicle ownership taxes and fees', 'Vehicle maintenance', 'Traffic tickets', 'Vehicle insurance'],
+  'Saúde': ['Healthcare', 'Dentist', 'Pharmacy', 'Optometry', 'Hospital clinics and labs', 'Wellness and fitness', 'Gyms and fitness centers', 'Sports practice', 'Wellness', 'Health insurance'],
+  'Lazer': ['Leisure', 'Tickets', 'Stadiums and arenas', 'Landmarks and museums', 'Cinema, theater and concerts', 'Gaming', 'Video streaming', 'Music streaming', 'Digital services', 'Travel', 'Airport and airlines', 'Accomodation', 'Mileage programs', 'Bus tickets', 'Gambling', 'Lottery', 'Online bet'],
+  'Educação': ['Education', 'Online courses', 'University', 'School', 'Kindergarten', 'Bookstore', 'Student loan'],
+  'Vestuário': ['Clothing'],
+};
+const CATEGORIA_DO_APP = Object.fromEntries(Object.entries(GRUPOS_CATEGORIA).flatMap(([app, lista]) => lista.map(c => [c, app])));
+function categoriaDoApp(catPluggy) {
+  const nome = CATEGORIA_DO_APP[catPluggy] || 'Outros';
+  return getAllCats('expense').some(c => c.name === nome) ? nome : 'Outros';
+}
+
+const chaveMes = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}`;
+
+// Faturas (de todos os cartões) que vencem no mês y/m (m de 0 a 11), já no formato de lançamento
+function _faturasQueVencemEm(y, m) {
+  const b = dadosBanco();
+  const k = chaveMes(y, m);
+  if (!b || k < BANCO_VALE_DESDE) return [];
+  const r = [];
+  (b.resumo.contas || []).filter(c => c.tipo === 'cartao').forEach(cartao => {
+    faturasDoCartao(cartao, b).forEach(f => {
+      if (String(f.vencimento || '').slice(0, 7) === k) r.push({ cartao, f });
+    });
+  });
+  return r;
+}
+
+// Lançamentos de fatura: contam no saldo do mês e no A pagar (não nos gráficos por categoria)
+function faturasDoBanco(y, m) {
+  return _faturasQueVencemEm(y, m)
+    .filter(({ f }) => !f.aberta || f.total > 0 || f.compras.length)
+    .map(({ cartao, f }) => {
+      const st = statusFatura(f);
+      const total = Math.max(0, f.total || 0);
+      return {
+        id: `bf-${cartao.id}-${f.id}`,
+        desc: `Fatura ${cartao.banco || cartao.nome}${cartao.final ? ' •••• ' + cartao.final : ''}`,
+        amount: total, category: 'Cartão de Crédito', type: 'expense', recurrence: 'once',
+        year: y, month: m, date: f.vencimento,
+        isBanco: true, bancoFatura: true, faturaAberta: !!f.aberta,
+        pagoBanco: !f.aberta && st.cls === 'paga',
+        pagoParcial: !f.aberta && st.cls !== 'paga' && (f.pago || 0) > 0 ? f.pago : 0,
+      };
+    });
+}
+
+// Compras do cartão no mês da fatura em que caem: alimentam gráficos por categoria e orçamentos.
+// (Mesmo mês da fatura, para a soma das categorias bater com o que sai no saldo.)
+function comprasDoBanco(y, m) {
+  return _faturasQueVencemEm(y, m).flatMap(({ f }) => f.compras
+    .filter(c => !ehPagamentoNoCartao(c))
+    .map(c => ({
+      id: `bc-${c.id}`, desc: c.desc, amount: c.valor, category: categoriaDoApp(c.cat),
+      type: 'expense', recurrence: 'once', year: y, month: m, date: c.data,
+      isBanco: true, bancoCompra: true,
+    })));
+}
+
 // ─── Menu "Mais" (Fixas e A receber) ─────────────────────────────
 function abrirMenuMais(ev) {
   ev && ev.stopPropagation();

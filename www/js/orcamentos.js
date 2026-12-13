@@ -6,7 +6,7 @@ const ORC_ALERTA = 0.8;   // a partir de 80% do limite: "quase no limite"
 // Gasto do mês visualizado em cada categoria de despesa (mesma conta do card "Despesas")
 function gastosDoMes() {
   const mapa = {};
-  getMonthTransactions()
+  getMonthTransactionsPorCategoria()
     .filter(t => t.type === 'expense' && !t.inactive)
     .forEach(t => { mapa[t.category] = (mapa[t.category] || 0) + (Number(t.amount) || 0); });
   return mapa;

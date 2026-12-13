@@ -1,6 +1,19 @@
 // Transações do mês, adicionar e excluir
 // Transações do mês atual, incluindo recorrentes fixas ainda não lançadas (virtuais).
 // incluirFuturasNaoConfirmadas: true para as telas A Pagar / A Receber.
+// Situação de uma fixa no mês y/m (m de 0 a 11):
+// 'antes'     — mês anterior à criação
+// 'ativa'     — vale no mês
+// 'encerrada' — desativada: valeu até r.ate (último mês) e não vale mais daí em diante
+// 'pausada'   — desativada no app antigo (sem r.ate): aparece riscada em todos os meses
+function recNoMes(r, y, m) {
+  const cy = r.createdYear ?? 0, cm = r.createdMonth ?? 0;
+  if (y < cy || (y === cy && m < cm)) return 'antes';
+  if (r.active) return 'ativa';
+  if (!r.ate) return 'pausada';
+  return (y < r.ate.y || (y === r.ate.y && m <= r.ate.m)) ? 'ativa' : 'encerrada';
+}
+
 function _buildMonthTransactions(incluirFuturasNaoConfirmadas) {
   const m = currentDate.getMonth();
   const y = currentDate.getFullYear();
@@ -8,9 +21,8 @@ function _buildMonthTransactions(incluirFuturasNaoConfirmadas) {
 
   recurrents.forEach(r => {
     if (r.recurrence !== 'fixed') return;
-    const cy = r.createdYear ?? 0;
-    const cm = r.createdMonth ?? 0;
-    if (y < cy || (y === cy && m < cm)) return;
+    const situacao = recNoMes(r, y, m);
+    if (situacao === 'antes' || situacao === 'encerrada') return;
     if (alreadyExists(r.id, y, m)) return;
     all.push({
       id: `v-${r.id}-${y}-${m}`,
@@ -22,12 +34,15 @@ function _buildMonthTransactions(incluirFuturasNaoConfirmadas) {
       recurrence: r.recurrence,
       valueType: r.valueType || 'fixed',
       futura: r.futura || false,
-      inactive: !r.active,
+      inactive: situacao === 'pausada',
       year: y, month: m,
       date: `${y}-${String(m+1).padStart(2,'0')}-${String(r.day||1).padStart(2,'0')}`,
       isVirtual: true
     });
   });
+
+  // Faturas de cartão vindas do banco (Open Finance)
+  if (typeof faturasDoBanco === 'function') all.push(...faturasDoBanco(y, m));
 
   return all.filter(t => {
     if (t.year !== undefined) return t.year === y && t.month === m && t.type !== 'skip' && (incluirFuturasNaoConfirmadas || !(t.futura && !futurasConf[String(t.id)] && !t.inactive));
@@ -38,6 +53,14 @@ function _buildMonthTransactions(incluirFuturasNaoConfirmadas) {
 
 function getMonthTransactions() {
   return _buildMonthTransactions(false);
+}
+
+// Para gráficos por categoria e orçamentos: no lugar da fatura do cartão (um valor só),
+// entram as compras dela, cada uma na sua categoria. Assim nada é contado duas vezes.
+function getMonthTransactionsPorCategoria() {
+  const y = currentDate.getFullYear(), m = currentDate.getMonth();
+  const compras = typeof comprasDoBanco === 'function' ? comprasDoBanco(y, m) : [];
+  return getMonthTransactions().filter(t => !t.bancoFatura).concat(compras);
 }
 
 // Igual ao getMonthTransactions mas inclui futuras não confirmadas (para renderFuturas e renderContas)
@@ -327,15 +350,18 @@ async function confirmRecSkip() {
   await updateAll();
 }
 
-async function confirmRecDelete() {
+// Excluir uma fixa pela aba Fixas.
+// manterHistorico = true: os meses até o atual (ou até quando ela foi desativada) viram lançamentos
+// comuns, com o mesmo valor e a mesma marcação de pago/recebido; ela some só daqui para frente.
+// manterHistorico = false: apaga a fixa e tudo o que ela lançou, em todos os meses.
+async function confirmRecDelete(manterHistorico = true) {
   if (!_pendingRecData) return;
   const { recId } = _pendingRecData;
-  // Remove the recurrent
-  recurrents = recurrents.filter(r => r.id !== recId);
-  // Remove all real transactions tied to this recurrent
+  const r = recurrents.find(x => x.id === recId);
+  if (r && manterHistorico) guardarHistoricoDaFixa(r);
+  recurrents = recurrents.filter(x => x.id !== recId);
   const toRemove = transactions.filter(t => t.recId === recId).map(t => String(t.id));
   transactions = transactions.filter(t => t.recId !== recId);
-  // Clean pagamentos and futurasConf for those ids
   toRemove.forEach(sid => { delete pagamentos[sid]; delete futurasConf[sid]; });
   _pendingRecData = null;
   document.getElementById('confirmRecModal').style.display = 'none';
@@ -343,4 +369,34 @@ async function confirmRecDelete() {
   await storageSet(KEYS.fut, JSON.stringify(futurasConf));
   await save();
   await updateAll();
+}
+
+function guardarHistoricoDaFixa(r) {
+  const hoje = new Date();
+  let fimY = hoje.getFullYear(), fimM = hoje.getMonth();
+  if (!r.active && r.ate && (r.ate.y < fimY || (r.ate.y === fimY && r.ate.m < fimM))) { fimY = r.ate.y; fimM = r.ate.m; }
+  let y = r.createdYear ?? fimY, m = r.createdMonth ?? fimM;
+  let n = 0;
+  while (y < fimY || (y === fimY && m <= fimM)) {
+    if (recNoMes(r, y, m) === 'ativa') {
+      const real = transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip');
+      const pulado = transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type === 'skip');
+      if (real) {
+        // Já era um lançamento de verdade: só deixa de ser ligado à fixa (mantém o id e o pago)
+        delete real.recId; real.recurrence = 'once'; delete real.valueType; delete real.isVirtual;
+      } else if (!pulado && r.amount > 0) {
+        const vid = `v-${r.id}-${y}-${m}`;
+        const id = Date.now() + (n++) + Math.random();
+        transactions.push({
+          id, desc: r.desc, amount: r.amount, category: r.category, type: r.type, recurrence: 'once',
+          futura: r.futura || false, year: y, month: m,
+          date: `${y}-${String(m + 1).padStart(2, '0')}-${String(r.day || 1).padStart(2, '0')}`,
+        });
+        if (pagamentos[vid]) pagamentos[String(id)] = true;
+        if (futurasConf[vid]) futurasConf[String(id)] = true;
+        delete pagamentos[vid]; delete futurasConf[vid];
+      }
+    }
+    if (++m > 11) { m = 0; y++; }
+  }
 }

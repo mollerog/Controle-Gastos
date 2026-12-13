@@ -662,3 +662,21 @@ body.light .fatura-status.fechada { color: #9a6b00; }
   .menu-mais { animation: none; }
   .segmentado::before, .cartao-visual { transition: none; }
 }
+
+/* Excluir fixa: manter histórico (padrão) ou apagar tudo */
+.excluir-fixa-botoes { display: flex; flex-direction: column; gap: 0.5rem; }
+.excluir-fixa-botoes button { width: 100%; padding: 0.8rem; border-radius: 12px; font-family: var(--ui); font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.excluir-fixa-botoes .btn-perigo { background: var(--expense); border: none; color: #fff; }
+.excluir-fixa-botoes .btn-link-perigo { background: none; border: 1px solid var(--expense-suave); color: var(--expense); font-weight: 600; font-size: 0.78rem; }
+.excluir-fixa-botoes .btn-secundario { background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-weight: 600; }
+.fixa-encerrada { color: var(--expense); }
+
+/* Fatura do cartão (Open Finance) no A pagar e no histórico */
+.rec-badge.banco { background: rgba(122, 47, 208, 0.14); color: #b48cff; border: 1px solid rgba(122, 47, 208, 0.3); }
+body.light .rec-badge.banco { color: #6a24b8; }
+.rec-badge.fatura-aberta { background: rgba(80, 160, 255, 0.12); color: #6fb1ff; border: 1px solid rgba(80, 160, 255, 0.28); }
+body.light .rec-badge.fatura-aberta { color: #1f6fd1; }
+.rec-badge.fatura-fechada { background: rgba(255, 184, 0, 0.12); color: #f0b429; border: 1px solid rgba(255, 184, 0, 0.28); }
+body.light .rec-badge.fatura-fechada { color: #9a6b00; }
+.rec-badge.fatura-paga { background: var(--accent-suave); color: var(--accent); border: 1px solid var(--accent-suave); }
+.rec-badge.fatura-parcial { background: var(--expense-suave); color: var(--expense); border: 1px solid var(--expense-suave); }

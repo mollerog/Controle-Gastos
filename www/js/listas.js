@@ -26,7 +26,7 @@ function renderTransactions() {
     const cat = allCats.find(c => c.name === t.category) || { icon: '📦' };
     const dateStr = new Date(t.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
     const futBadge     = t.futura ? '<span class="rec-badge" style="background:rgba(200,241,53,0.12);color:var(--accent);border:1px solid rgba(200,241,53,0.3);vertical-align:middle">📅 Futura</span>' : '';
-    const pagoBadge    = (!t.futura && t.type === 'expense' && pagamentos[String(t.id)]) ? '<span class="rec-badge" style="background:rgba(100,220,120,0.12);color:#4caf50;border:1px solid rgba(100,220,120,0.3);vertical-align:middle">✅ Pago</span>' : '';
+    const pagoBadge    = (!t.futura && t.type === 'expense' && estaPaga(t)) ? '<span class="rec-badge" style="background:rgba(100,220,120,0.12);color:#4caf50;border:1px solid rgba(100,220,120,0.3);vertical-align:middle">✅ Pago</span>' : '';
     const recebidoBadge = (t.type === 'income' && t.futura && futurasConf[String(t.id)]) ? '<span class="rec-badge" style="background:rgba(100,181,246,0.12);color:var(--fixed);border:1px solid rgba(100,181,246,0.3);vertical-align:middle">💰 Recebido</span>' : '';
     const amtDisplay = t.inactive
       ? '<span style="font-size:0.75rem;color:var(--muted);text-decoration:line-through">' + (t.type === 'income' ? '+' : '−') + fmt(t.amount) + '</span>'
@@ -37,7 +37,8 @@ function renderTransactions() {
     // — Tags de recorrência e valor —
     const rec = t.recurrence || 'once';
     let recTag = '';
-    if (rec === 'once')        recTag = '<span class="rec-badge once">1× Única</span>';
+    if (t.bancoFatura)         recTag = `<span class="rec-badge fatura-${t.faturaAberta ? 'aberta' : 'fechada'}">💳 Fatura ${t.faturaAberta ? 'em aberto' : 'fechada'}</span>`;
+    else if (rec === 'once')   recTag = '<span class="rec-badge once">1× Única</span>';
     else if (rec === 'fixed')  recTag = '<span class="rec-badge fixed">🔁 Fixa</span>';
     else if (rec === 'installment') {
       const parc = t.parcel && t.totalParcels ? ` ${t.parcel}/${t.totalParcels}` : '';
@@ -67,11 +68,11 @@ function renderTransactions() {
         </div>
         <div class="transaction-right">
           <div class="transaction-amount ${t.inactive ? '' : t.type}">${amtDisplay}</div>
-          <div class="transaction-actions">
+          ${t.isBanco ? '<div class="transaction-actions"><span class="rec-badge banco" title="Vem do banco (Open Finance); veja em Carteira">🏦 Banco</span></div>' : `<div class="transaction-actions">
             <button class="btn-edit" onclick="event.stopPropagation();openEditModal('${t.id}')" title="Editar">✎</button>
             <button class="btn-duplicate" onclick="event.stopPropagation();duplicateTransaction('${t.id}')" title="Duplicar">⧉</button>
             <button class="btn-delete" onclick="event.stopPropagation();deleteTransaction('${t.id}')">✕</button>
-          </div>
+          </div>`}
         </div>
       </div>
     `;
@@ -107,11 +108,9 @@ async function renderRecurringBanners() {
   const mk = currentMonthKey();
 
   const pendingVariable = recurrents.filter(r => {
-    if (!r.active || (r.valueType || 'fixed') !== 'variable') return false;
+    if ((r.valueType || 'fixed') !== 'variable') return false;
     if (r.recurrence !== 'fixed') return false;
-    const ry = r.createdYear ?? 0;
-    const rm = r.createdMonth ?? 0;
-    if (y < ry || (y === ry && m < rm)) return false;
+    if (recNoMes(r, y, m) !== 'ativa') return false;
     const already = transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip');
     if (already) return false;
     const banKey = `${r.id}-${mk}`;
@@ -126,8 +125,8 @@ async function confirmAllFixed() {
   const m = currentDate.getMonth();
   const y = currentDate.getFullYear();
   recurrents.forEach(r => {
-    if (!r.active || (r.valueType || 'fixed') !== 'fixed') return;
-    const applies = r.recurrence === 'fixed';
+    if ((r.valueType || 'fixed') !== 'fixed') return;
+    const applies = r.recurrence === 'fixed' && recNoMes(r, y, m) === 'ativa';
     if (!applies) return;
     const already = transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip');
     if (already) return;
@@ -208,7 +207,7 @@ function renderRecurrents() {
     const m = currentDate.getMonth(), y = currentDate.getFullYear();
     const cy = r.createdYear ?? 0, cm = r.createdMonth ?? 0;
     const inPeriod = !(y < cy || (y === cy && m < cm));
-    const applies = r.active && vt === 'variable' && inPeriod;
+    const applies = recNoMes(r, y, m) === 'ativa' && vt === 'variable' && inPeriod;
     // Look for defined tx regardless of active state
     const definedTx = (vt === 'variable' && inPeriod)
       ? transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip')
@@ -220,7 +219,7 @@ function renderRecurrents() {
       amtStr = (r.type === 'income' ? '+' : '−') + fmt(r.amount);
     } else if (definedTx) {
       amtStr = (r.type === 'income' ? '+' : '−') + fmt(definedTx.amount);
-    } else if (!r.active) {
+    } else if (recNoMes(r, y, m) !== 'ativa') {
       amtStr = '<span style="color:var(--muted);font-size:0.72rem;font-family:var(--ui);letter-spacing:.02em">—</span>';
     } else {
       amtStr = '<span style="color:#e040fb;font-size:0.72rem;font-family:var(--ui);letter-spacing:.02em">A definir</span>';
@@ -251,7 +250,7 @@ function renderRecurrents() {
           <div class="cat-icon" style="width:36px;height:36px;font-size:1.1rem;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--surface2);border-radius:8px;border:1px solid var(--border)">${esc(cat.icon)}</div>
           <div class="conta-info">
             <div class="conta-desc">${esc(r.desc)}</div>
-            <div class="conta-meta">${esc(r.category)} · Dia ${r.day || 1}</div>
+            <div class="conta-meta">${esc(r.category)} · Dia ${r.day || 1}${!r.active && r.ate ? ` · <span class="fixa-encerrada">desativada a partir de ${MONTH_NAMES[(r.ate.m + 1) % 12].toLowerCase()}/${String(r.ate.m === 11 ? r.ate.y + 1 : r.ate.y).slice(2)}</span>` : ''}</div>
             <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${recTag}${valTag}</div>
           </div>
           <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.4rem;flex-shrink:0">
@@ -379,8 +378,8 @@ function renderRecurrents() {
   const instExpCount = transactions.filter(t => t.recurrence === 'installment' && t.type === 'expense' && t.year === y && t.month === m).length;
   const instIncCount = transactions.filter(t => t.recurrence === 'installment' && t.type === 'income'  && t.year === y && t.month === m).length;
 
-  const totalFixed    = recurrents.filter(r => r.active && r.recurrence === 'fixed' && r.type === 'expense').reduce((s, r) => s + effectiveAmount(r), 0);
-  const pendingVarExp = recurrents.filter(r => r.active && r.recurrence === 'fixed' && r.type === 'expense' && r.valueType === 'variable' && !transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip')).length;
+  const totalFixed    = recurrents.filter(r => recNoMes(r, y, m) === 'ativa' && r.recurrence === 'fixed' && r.type === 'expense').reduce((s, r) => s + effectiveAmount(r), 0);
+  const pendingVarExp = recurrents.filter(r => recNoMes(r, y, m) === 'ativa' && r.recurrence === 'fixed' && r.type === 'expense' && r.valueType === 'variable' && !transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip')).length;
   document.getElementById('fixedSummary').innerHTML = `
     <div style="font-family:var(--num);font-size:1.8rem;font-weight:600;color:var(--expense)">${fmt(totalFixed + instExpMonth)}</div>
     <div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:.03em">em despesas fixas + parcelas este mês</div>
@@ -388,8 +387,8 @@ function renderRecurrents() {
     ${instExpCount > 0 ? `<div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:.03em">${instExpCount} parcela(s): ${fmt(instExpMonth)}</div>` : ''}
   `;
 
-  const totalFixedIncome    = recurrents.filter(r => r.active && r.recurrence === 'fixed' && r.type === 'income').reduce((s, r) => s + effectiveAmount(r), 0);
-  const pendingVarInc = recurrents.filter(r => r.active && r.recurrence === 'fixed' && r.type === 'income' && r.valueType === 'variable' && !transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip')).length;
+  const totalFixedIncome    = recurrents.filter(r => recNoMes(r, y, m) === 'ativa' && r.recurrence === 'fixed' && r.type === 'income').reduce((s, r) => s + effectiveAmount(r), 0);
+  const pendingVarInc = recurrents.filter(r => recNoMes(r, y, m) === 'ativa' && r.recurrence === 'fixed' && r.type === 'income' && r.valueType === 'variable' && !transactions.find(t => t.recId === r.id && t.year === y && t.month === m && t.type !== 'skip')).length;
   document.getElementById('fixedIncomeSummary').innerHTML = `
     <div style="font-family:var(--num);font-size:1.8rem;font-weight:600;color:var(--income)">${fmt(totalFixedIncome + instIncMonth)}</div>
     <div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:.03em">em receitas fixas + parcelas este mês</div>
@@ -397,8 +396,8 @@ function renderRecurrents() {
     ${instIncCount > 0 ? `<div style="font-size:0.65rem;color:var(--muted);margin-top:4px;letter-spacing:.03em">${instIncCount} parcela(s): ${fmt(instIncMonth)}</div>` : ''}
   `;
 
-  const ie = recurrents.filter(r => r.active && r.type === 'expense' && r.recurrence === 'fixed').reduce((s,r) => s+r.amount, 0) + instExpMonth;
-  const ii = recurrents.filter(r => r.active && r.type === 'income'  && r.recurrence === 'fixed').reduce((s,r) => s+r.amount, 0) + instIncMonth;
+  const ie = recurrents.filter(r => recNoMes(r, y, m) === 'ativa' && r.type === 'expense' && r.recurrence === 'fixed').reduce((s,r) => s+r.amount, 0) + instExpMonth;
+  const ii = recurrents.filter(r => recNoMes(r, y, m) === 'ativa' && r.type === 'income'  && r.recurrence === 'fixed').reduce((s,r) => s+r.amount, 0) + instIncMonth;
   document.getElementById('currentMonthImpact').innerHTML = `
     <div style="font-size:0.65rem;color:var(--muted);letter-spacing:.07em;margin-bottom:0.5rem">${MONTH_NAMES[m]}</div>
     <div style="display:flex;justify-content:space-between;margin-bottom:0.35rem">
@@ -412,14 +411,20 @@ function renderRecurrents() {
   `;
 }
 
+// Desativar uma fixa: ela continua valendo até o mês atual (o que já passou fica como está)
+// e deixa de aparecer a partir do mês seguinte. Reativar: volta a valer em todos os meses.
 async function toggleRecurrent(id, active) {
   const r = recurrents.find(r => r.id === id);
   if (!r) return;
   r.active = active;
-  // Sync inactive flag to all real transactions from this recurrent
-  transactions.forEach(t => {
-    if (t.recId === id) t.inactive = !active;
-  });
+  if (active) {
+    delete r.ate;
+    // Lançamentos riscados pela versão antiga (que pausava todos os meses) voltam a contar
+    transactions.forEach(t => { if (t.recId === id) delete t.inactive; });
+  } else {
+    const hoje = new Date();
+    r.ate = { y: hoje.getFullYear(), m: hoje.getMonth() };
+  }
   await save();
   renderRecurrents();
   updateAll();

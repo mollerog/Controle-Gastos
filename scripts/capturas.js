@@ -127,6 +127,10 @@ async function gravarBancoDemo(uid) {
   await page.screenshot({ path: path.join(saida, '05-menu-mais.png') });
   await page.click('#maisFixas'); await foto('05a-fixas');
   await page.click('#abaMais'); await page.click('#maisReceber'); await foto('05b-a-receber');
+  // Mês seguinte no A pagar: prévia da fatura do cartão (vinda do banco)
+  await page.evaluate(() => changeMonth(1));
+  await page.click('.tabs button:nth-child(4)'); await foto('04b-a-pagar-mes-seguinte');
+  await page.evaluate(() => changeMonth(-1));
   await page.click('.tabs button:nth-child(1)'); await page.waitForTimeout(500);
   await page.evaluate(() => openSettings()); await page.waitForTimeout(600);
   await page.screenshot({ path: path.join(saida, '06-configuracoes.png') });

@@ -900,11 +900,12 @@
       <div style="font-size:2.5rem;margin-bottom:0.5rem">🔁</div>
       <h3 style="font-family:var(--num);font-size:1.1rem;margin-bottom:0.4rem">Excluir recorrência?</h3>
       <p id="confirmRecDesc" style="font-size:0.75rem;color:var(--muted);font-family:var(--ui);letter-spacing:.02em"></p>
-      <p style="font-size:0.7rem;color:var(--muted);font-family:var(--ui);margin-top:0.5rem">Isso removerá a recorrência de todos os meses.</p>
+      <p style="font-size:0.75rem;color:var(--muted);font-family:var(--ui);margin-top:0.5rem;line-height:1.45">Ela para de aparecer daqui para frente. Os meses até agora continuam registrados.</p>
     </div>
-    <div style="display:flex;gap:0.75rem">
-      <button onclick="closeConfirmRecModal()" style="flex:1;padding:0.75rem;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--ui);font-size:0.72rem;cursor:pointer;letter-spacing:.03em;">Cancelar</button>
-      <button onclick="confirmRecDelete()" style="flex:1;padding:0.75rem;background:var(--expense);border:none;border-radius:8px;color:#fff;font-family:var(--ui);font-size:0.72rem;cursor:pointer;letter-spacing:.03em;font-weight:700">Excluir</button>
+    <div class="excluir-fixa-botoes">
+      <button id="excluirFixaManter" onclick="confirmRecDelete(true)" class="btn-perigo">Excluir e manter o histórico</button>
+      <button id="excluirFixaTudo" onclick="confirmRecDelete(false)" class="btn-link-perigo">Apagar também todos os meses anteriores</button>
+      <button onclick="closeConfirmRecModal()" class="btn-secundario">Cancelar</button>
     </div>
   </div>
 </div>
